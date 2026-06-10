@@ -18,7 +18,7 @@
  * Admin page to purge the translation cache (AK-015.4, AK-017.4).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

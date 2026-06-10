@@ -23,7 +23,7 @@ namespace local_forumtranslation\translator;
  * and translates in one call (AK-009.1, AK-012.5).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class openai_translator implements translator_interface {

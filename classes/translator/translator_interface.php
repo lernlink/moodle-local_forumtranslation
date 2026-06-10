@@ -20,7 +20,7 @@ namespace local_forumtranslation\translator;
  * Contract for translation backends (US-012 OpenAI, US-013 DeepL).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 interface translator_interface {

@@ -24,7 +24,7 @@ namespace local_forumtranslation\task;
  * Retries up to 3 times via Moodle's standard ad-hoc retry (AK-007.8).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class translate_post extends \core\task\adhoc_task {

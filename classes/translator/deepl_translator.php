@@ -23,7 +23,7 @@ namespace local_forumtranslation\translator;
  * detected_source_language from the response (AK-009.1).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class deepl_translator implements translator_interface {

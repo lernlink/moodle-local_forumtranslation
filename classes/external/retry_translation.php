@@ -25,7 +25,7 @@ use core_external\external_value;
  * Re-queue a failed translation for a single post (US-014, AK-014.2).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class retry_translation extends external_api {

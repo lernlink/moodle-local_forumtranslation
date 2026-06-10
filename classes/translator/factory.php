@@ -20,7 +20,7 @@ namespace local_forumtranslation\translator;
  * Factory returning the translator configured by the administrator (US-001).
  *
  * @package    local_forumtranslation
- * @copyright  2026 lern.link GmbH
+ * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class factory {
