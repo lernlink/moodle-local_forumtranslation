@@ -1,0 +1,44 @@
+# Automatic forum translation (local_forumtranslation)
+
+Automatic, per-forum AI translation of forum posts for Moodle 4.5+.
+Trainers enable translation per forum; each participant picks an
+individual target language (DE, EN, ES, IT, FR). Posts not written in
+that language are translated asynchronously via ad-hoc tasks and cached.
+
+Developed by lern.link GmbH (Moodle Premium Partner).
+
+## Features
+
+- Per-forum activation by trainers, global default by admins
+- Individual target language per user (global user preference)
+- Two backends: OpenAI (via Moodle `core_ai`) and DeepL Pro
+- Automatic source language detection
+- Pseudonymisation of personal data (e-mail, phone, IBAN, participant
+  names) before content is sent to external services
+- Translation cache (multiple target languages per post)
+- One-time info dialog, hint banner, original/translation toggle
+- WCAG 2.1 AA accessible UI
+- GDPR: privacy notice, request logging, cache purge, Privacy API
+
+## Requirements
+
+- Moodle 4.5+ (tested up to 5.1)
+- PHP 8.1+
+- For OpenAI: a configured provider in the Moodle AI subsystem
+- For DeepL: a DeepL Pro API key
+
+## Installation
+
+1. Copy this directory to `local/forumtranslation` in your Moodle root.
+2. Visit Site administration → Notifications to install.
+3. Configure the plugin under Site administration → Plugins → Local
+   plugins → Automatic forum translation.
+
+## Documentation
+
+See [docs/user-stories.md](docs/user-stories.md) for the full
+requirements specification (German).
+
+## License
+
+GNU GPL v3 or later — see <https://www.gnu.org/licenses/>.

@@ -1,0 +1,112 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * German language strings for local_forumtranslation.
+ *
+ * @package    local_forumtranslation
+ * @copyright  2026 lern.link GmbH
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+defined('MOODLE_INTERNAL') || die();
+
+$string['pluginname'] = 'Automatische Forenübersetzung';
+
+// Capabilities.
+$string['forumtranslation:viewtranslation'] = 'Automatische Forenübersetzungen ansehen';
+$string['forumtranslation:configureforum'] = 'Automatische Übersetzung pro Forum konfigurieren';
+
+// Admin settings.
+$string['settings_privacy_heading'] = 'Datenschutzhinweis';
+$string['settings_privacy_notice'] = 'Bei aktivierter automatischer Übersetzung werden Foreninhalte an einen externen Dienst (OpenAI oder DeepL) gesendet. Bei aktivierter Pseudonymisierung werden personenbezogene Daten wie E-Mail-Adressen, Telefonnummern und Teilnehmernamen vor der Übertragung durch Platzhalter ersetzt.';
+$string['settings_service'] = 'Übersetzungsdienst';
+$string['settings_service_desc'] = 'Backend-Dienst für Übersetzungsanfragen.';
+$string['service_openai'] = 'OpenAI (via Moodle AI API)';
+$string['service_deepl'] = 'DeepL Pro';
+$string['settings_deeplapikey'] = 'DeepL API-Key';
+$string['settings_deeplapikey_desc'] = 'API-Key Ihres DeepL Pro-Accounts.';
+$string['settings_defaultenabled'] = 'Automatische Übersetzung in Foren standardmäßig aktiviert';
+$string['settings_defaultenabled_desc'] = 'Default-Wert für neu erstellte Foren. Trainer:innen können dies pro Forum überschreiben.';
+$string['settings_languages'] = 'Verfügbare Zielsprachen';
+$string['settings_languages_desc'] = 'Nur die ausgewählten Sprachen werden im Zielsprachen-Dropdown angeboten. Mindestens zwei Sprachen müssen ausgewählt bleiben.';
+$string['settings_showhint'] = 'Hinweis über der Diskussionsliste anzeigen';
+$string['settings_showhint_desc'] = 'Zeigt einen Hinweis an, dass die automatische Übersetzung in diesem Forum aktiv ist.';
+$string['settings_batchsize'] = 'Beiträge pro Task-Iteration';
+$string['settings_batchsize_desc'] = 'Maximale Anzahl Beiträge pro Übersetzungs-Task-Iteration (Standard 50).';
+$string['settings_enablelogging'] = 'Übersetzungsanfragen protokollieren';
+$string['settings_enablelogging_desc'] = 'Protokolliert jede Übersetzungsanfrage (Autor:in, Beitrag, Quell- und Zielsprache, Dienst) im Moodle-Log.';
+$string['settings_anonymisation_heading'] = 'Pseudonymisierung';
+$string['settings_anonymisation_desc'] = 'Personenbezogene Daten werden vor dem Senden an den externen Übersetzungsdienst durch Platzhalter ersetzt und danach wiederhergestellt. Die Zuordnung wird nur im Arbeitsspeicher gehalten und weder gespeichert noch übertragen.';
+$string['settings_anonymise'] = 'Personenbezogene Daten vor Übersetzung pseudonymisieren';
+$string['settings_anonymise_desc'] = 'Ersetzt erkannte personenbezogene Daten durch Platzhalter, bevor Inhalte an den Übersetzungsdienst gesendet werden.';
+$string['settings_anonymisecategories'] = 'Zu pseudonymisierende Datenkategorien';
+$string['settings_anonymisecategories_desc'] = 'Wählen Sie, welche Kategorien personenbezogener Daten erkannt und maskiert werden.';
+$string['anoncat_email'] = 'E-Mail-Adressen';
+$string['anoncat_phone'] = 'Telefonnummern';
+$string['anoncat_iban'] = 'IBAN';
+$string['anoncat_participantnames'] = 'Namen der Kursteilnehmer:innen';
+$string['settings_purgecache'] = 'Übersetzungs-Cache';
+$string['settings_purgecache_link'] = 'Übersetzungs-Cache leeren';
+
+// Languages.
+$string['lang_de'] = 'Deutsch';
+$string['lang_en'] = 'Englisch';
+$string['lang_es'] = 'Spanisch';
+$string['lang_it'] = 'Italienisch';
+$string['lang_fr'] = 'Französisch';
+$string['nolang'] = 'Keine Übersetzung';
+
+// Forum settings form (US-005).
+$string['formsection'] = 'Automatische Übersetzung';
+$string['formenable'] = 'Automatische Übersetzung aktivieren';
+$string['formenable_help'] = 'Wenn aktiviert, können Teilnehmer:innen eine individuelle Zielsprache wählen; alle Forenbeiträge, die nicht in dieser Sprache verfasst sind, werden automatisch übersetzt.';
+
+// Forum UI (US-006b, US-006c, US-008, US-011, US-014).
+$string['targetlanguage'] = 'Meine Zielsprache';
+$string['dialogtitle'] = 'Automatische Übersetzung';
+$string['dialogbody'] = 'Dieses Forum wird automatisch mit KI übersetzt. Du kannst deine bevorzugte Zielsprache im Dropdown über dem Forum auswählen.';
+$string['dialogconfirm'] = 'Verstanden';
+$string['hintnolang'] = 'Automatische Übersetzung aktiv – wähle deine Zielsprache im Dropdown oben.';
+$string['hintwithlang'] = 'Automatische Übersetzung aktiv: Beiträge werden in {$a} übersetzt.';
+$string['translatedfromto'] = 'Automatisch übersetzt von {$a->source} nach {$a->target}';
+$string['showoriginal'] = 'Original anzeigen';
+$string['showtranslation'] = 'Übersetzung anzeigen';
+$string['translationpending'] = 'Übersetzung wird erstellt…';
+$string['translationunavailable'] = 'Übersetzung derzeit nicht verfügbar';
+$string['translationfailed'] = 'Übersetzung dauerhaft fehlgeschlagen – Original wird angezeigt';
+$string['retrytranslation'] = 'Erneut versuchen';
+$string['badgeactive'] = 'Automatische Übersetzung aktiv';
+
+// Purge cache admin page.
+$string['purgecache'] = 'Übersetzungs-Cache leeren';
+$string['purgecacheconfirm'] = 'Möchten Sie wirklich alle gecachten Übersetzungen löschen? Sie werden bei Bedarf neu erstellt und verursachen neue API-Aufrufe.';
+$string['purgecachedone'] = 'Übersetzungs-Cache wurde geleert.';
+
+// Tasks.
+$string['tasktranslatepost'] = 'Forenbeitrag übersetzen';
+$string['tasktranslatebacklog'] = 'Bestehende Forenbeiträge übersetzen';
+
+// Errors.
+$string['errornoprovider'] = 'Im Moodle AI-Subsystem ist kein OpenAI-Provider konfiguriert. Konfigurieren Sie einen Provider oder wechseln Sie zu DeepL.';
+$string['errornodeeplkey'] = 'Es ist kein DeepL API-Key konfiguriert.';
+$string['errorunsupportedlang'] = 'Die erkannte Quellsprache wird nicht unterstützt.';
+$string['errortokenlost'] = 'Die Übersetzungsantwort hat nicht alle Pseudonymisierungs-Platzhalter erhalten und wurde verworfen.';
+
+// Privacy API.
+$string['privacy:metadata:preference:targetlang'] = 'Die vom/von der Nutzer:in gewählte Zielsprache für die automatische Forenübersetzung.';
+$string['privacy:metadata:preference:dialogseen'] = 'Ob der/die Nutzer:in den Info-Dialog zur Übersetzung für ein Forum bestätigt hat.';
+$string['privacy:metadata:external'] = 'Foreninhalte (pseudonymisiert, falls aktiviert) werden an den konfigurierten externen Übersetzungsdienst gesendet.';
