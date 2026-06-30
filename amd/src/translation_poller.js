@@ -21,6 +21,14 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import Ajax from 'core/ajax';
+
+/** @var {Number[]} Backoff delays in milliseconds. */
+const BACKOFF = [2000, 4000, 8000];
+
+/** @var {Number} Stop polling after this many milliseconds. */
+const MAX_DURATION = 60000;
+
 /**
  * Poller for pending post translations.
  */
@@ -33,6 +41,9 @@ export default class Poller {
         this.cmid = cmid;
         this.onUpdate = onUpdate;
         this.pending = new Set();
+        this.timer = null;
+        this.attempt = 0;
+        this.startedAt = 0;
     }
 
     /**
@@ -41,16 +52,70 @@ export default class Poller {
      * @param {Number[]} postids Post ids still pending.
      */
     start(postids) {
-        postids.forEach((id) => this.pending.add(id));
-        // TODO (Stage 5): poll get_translations with backoff 2s/4s/8s,
-        // stop after ~60s, remove resolved posts from this.pending and
-        // invoke this.onUpdate per batch.
+        if (!postids || !postids.length) {
+            return;
+        }
+        postids.forEach((id) => this.pending.add(Number(id)));
+        if (!this.startedAt) {
+            this.startedAt = Date.now();
+        }
+        if (!this.timer) {
+            this.schedule();
+        }
+    }
+
+    /**
+     * Schedule the next poll tick using the current backoff step.
+     */
+    schedule() {
+        const delay = BACKOFF[Math.min(this.attempt, BACKOFF.length - 1)];
+        this.timer = setTimeout(() => this.tick(), delay);
+    }
+
+    /**
+     * Poll get_translations once and dispatch updates.
+     *
+     * @returns {Promise<void>}
+     */
+    async tick() {
+        this.timer = null;
+        if (!this.pending.size) {
+            return;
+        }
+        if (Date.now() - this.startedAt > MAX_DURATION) {
+            this.stop();
+            return;
+        }
+        const postids = Array.from(this.pending);
+        try {
+            const results = await Ajax.call([{
+                methodname: 'local_forumtranslation_get_translations',
+                args: {cmid: this.cmid, postids: postids},
+            }])[0];
+            results.forEach((item) => {
+                this.onUpdate(item);
+                if (item.status !== 0) {
+                    this.pending.delete(Number(item.postid));
+                }
+            });
+        } catch (e) {
+            // Transient error: keep the posts pending and retry on the next tick.
+            window.console.debug('local_forumtranslation poller error', e);
+        }
+        this.attempt++;
+        if (this.pending.size) {
+            this.schedule();
+        }
     }
 
     /**
      * Stop all polling.
      */
     stop() {
+        if (this.timer) {
+            clearTimeout(this.timer);
+        }
+        this.timer = null;
         this.pending.clear();
     }
 }

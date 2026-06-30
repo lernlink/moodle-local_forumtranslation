@@ -52,6 +52,15 @@ class hook_callbacks {
         $targetlang = get_user_preferences(manager::PREF_TARGETLANG, '');
         $dialogseen = (bool) get_user_preferences(manager::PREF_DIALOGSEEN . $forumid, false);
 
+        $languages = [];
+        foreach (manager::get_allowed_languages() as $code) {
+            $stringid = 'lang_' . $code;
+            $name = get_string_manager()->string_exists($stringid, 'local_forumtranslation')
+                ? get_string($stringid, 'local_forumtranslation')
+                : strtoupper($code);
+            $languages[] = ['code' => $code, 'name' => $name];
+        }
+
         $PAGE->requires->js_call_amd('local_forumtranslation/forum_ui', 'init', [[
             'forumid' => $forumid,
             'cmid' => $PAGE->cm->id,
@@ -59,6 +68,7 @@ class hook_callbacks {
             'dialogseen' => $dialogseen,
             'showhint' => (bool) get_config('local_forumtranslation', 'showhint'),
             'canconfigure' => has_capability('local/forumtranslation:configureforum', $PAGE->cm->context),
+            'languages' => $languages,
         ]]);
     }
 }
