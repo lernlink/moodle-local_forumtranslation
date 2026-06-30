@@ -29,14 +29,21 @@ namespace local_forumtranslation\translator;
 class deepl_translator implements translator_interface {
 
     /** @var string DeepL Pro API endpoint. */
-    const ENDPOINT = 'https://api.deepl.com/v2/translate';
+    const ENDPOINT_PRO = 'https://api.deepl.com/v2/translate';
+
+    /** @var string DeepL API Free endpoint (keys ending in ':fx'). */
+    const ENDPOINT_FREE = 'https://api-free.deepl.com/v2/translate';
 
     #[\Override]
     public function translate(string $html, string $targetlang): translation_result {
+        global $CFG;
+
         $apikey = get_config('local_forumtranslation', 'deeplapikey');
         if (empty($apikey)) {
             throw new \moodle_exception('errornodeeplkey', 'local_forumtranslation');
         }
+
+        require_once($CFG->libdir . '/filelib.php');
 
         $curl = new \curl();
         $curl->setHeader('Authorization: DeepL-Auth-Key ' . $apikey);
@@ -48,7 +55,7 @@ class deepl_translator implements translator_interface {
             'tag_handling' => 'html',
         ];
 
-        $response = $curl->post(self::ENDPOINT, $params, [
+        $response = $curl->post(self::endpoint_for_key($apikey), http_build_query($params, '', '&'), [
             'CURLOPT_TIMEOUT' => 30,
             'CURLOPT_CONNECTTIMEOUT' => 10,
         ]);
@@ -87,6 +94,18 @@ class deepl_translator implements translator_interface {
     #[\Override]
     public function get_name(): string {
         return 'deepl';
+    }
+
+    /**
+     * Select the DeepL endpoint based on the API key type.
+     *
+     * DeepL API Free keys end in ':fx' and use a separate host.
+     *
+     * @param string $apikey The configured DeepL API key.
+     * @return string The matching API endpoint URL.
+     */
+    private static function endpoint_for_key(string $apikey): string {
+        return str_ends_with(trim($apikey), ':fx') ? self::ENDPOINT_FREE : self::ENDPOINT_PRO;
     }
 
     /**
