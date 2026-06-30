@@ -149,6 +149,33 @@ class manager {
     }
 
     /**
+     * Reset a failed cache entry and queue a fresh translation task for a
+     * single post and language (US-014, AK-014.2).
+     *
+     * @param int    $postid     Forum post id.
+     * @param int    $forumid    Forum instance id.
+     * @param string $targetlang Target language code.
+     * @return bool True if a retry was queued, false if there was nothing to retry.
+     */
+    public static function retry_translation(int $postid, int $forumid, string $targetlang): bool {
+        global $DB;
+        $record = $DB->get_record('local_forumtranslation_cache',
+            ['postid' => $postid, 'targetlang' => $targetlang]);
+        if ($record === false || (int) $record->status !== self::STATUS_FAILED) {
+            return false;
+        }
+        $record->status = self::STATUS_PENDING;
+        $record->failcount = 0;
+        $record->timemodified = time();
+        $DB->update_record('local_forumtranslation_cache', $record);
+
+        $task = new translate_post();
+        $task->set_custom_data(['postid' => $postid, 'forumid' => $forumid, 'targetlang' => $targetlang]);
+        \core\task\manager::queue_adhoc_task($task);
+        return true;
+    }
+
+    /**
      * Invalidate all cached translations of a post after editing
      * (AK-015.3) and re-queue translations.
      *

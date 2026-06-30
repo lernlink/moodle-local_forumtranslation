@@ -21,6 +21,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_forumtranslation\manager;
 
 /**
  * Batch fetch cached translations for forum posts (US-008, AK-016.2).
@@ -54,10 +55,47 @@ class get_translations extends external_api {
      * @return array List of translation states per post.
      */
     public static function execute(int $cmid, array $postids): array {
-        // TODO (Stage 5): validate context + capability, check the user
-        // target language preference, read cache rows, return per post:
-        // status, translation HTML, sourcelang, targetlang.
-        return [];
+        global $DB, $USER;
+
+        [
+            'cmid' => $cmid,
+            'postids' => $postids,
+        ] = self::validate_parameters(self::execute_parameters(), [
+            'cmid' => $cmid,
+            'postids' => $postids,
+        ]);
+
+        $cm = get_coursemodule_from_id('forum', $cmid, 0, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        self::validate_context($context);
+        require_capability('local/forumtranslation:viewtranslation', $context);
+
+        $targetlang = get_user_preferences(manager::PREF_TARGETLANG, '', $USER->id);
+        if ($targetlang === '' || empty($postids)) {
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal($postids, SQL_PARAMS_NAMED);
+        $params['targetlang'] = $targetlang;
+        $rows = $DB->get_records_select(
+            'local_forumtranslation_cache',
+            "postid {$insql} AND targetlang = :targetlang",
+            $params,
+            '',
+            'postid, status, sourcelang, targetlang, translation'
+        );
+
+        $result = [];
+        foreach ($rows as $row) {
+            $result[] = [
+                'postid' => (int) $row->postid,
+                'status' => (int) $row->status,
+                'sourcelang' => $row->sourcelang ?? '',
+                'targetlang' => $row->targetlang,
+                'translation' => $row->translation ?? '',
+            ];
+        }
+        return $result;
     }
 
     /**

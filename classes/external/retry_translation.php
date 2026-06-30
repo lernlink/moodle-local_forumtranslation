@@ -20,6 +20,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_forumtranslation\manager;
 
 /**
  * Re-queue a failed translation for a single post (US-014, AK-014.2).
@@ -50,9 +51,28 @@ class retry_translation extends external_api {
      * @return array Operation status.
      */
     public static function execute(int $cmid, int $postid): array {
-        // TODO (Stage 6): validate context + capability, reset failcount
-        // and status to pending, queue translate_post task.
-        return ['success' => true];
+        global $USER;
+
+        [
+            'cmid' => $cmid,
+            'postid' => $postid,
+        ] = self::validate_parameters(self::execute_parameters(), [
+            'cmid' => $cmid,
+            'postid' => $postid,
+        ]);
+
+        $cm = get_coursemodule_from_id('forum', $cmid, 0, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        self::validate_context($context);
+        require_capability('local/forumtranslation:viewtranslation', $context);
+
+        $targetlang = get_user_preferences(manager::PREF_TARGETLANG, '', $USER->id);
+        if ($targetlang === '') {
+            return ['success' => false];
+        }
+
+        $queued = manager::retry_translation($postid, $cm->instance, $targetlang);
+        return ['success' => $queued];
     }
 
     /**

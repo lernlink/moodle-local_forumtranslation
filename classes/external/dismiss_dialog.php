@@ -20,6 +20,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_forumtranslation\manager;
 
 /**
  * Remember that the user dismissed the info dialog for a forum
@@ -49,8 +50,21 @@ class dismiss_dialog extends external_api {
      * @return array Operation status.
      */
     public static function execute(int $cmid): array {
-        // TODO (Stage 5): validate context + capability, resolve forumid,
-        // set_user_preference(manager::PREF_DIALOGSEEN . $forumid, 1).
+        global $USER;
+
+        [
+            'cmid' => $cmid,
+        ] = self::validate_parameters(self::execute_parameters(), [
+            'cmid' => $cmid,
+        ]);
+
+        $cm = get_coursemodule_from_id('forum', $cmid, 0, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        self::validate_context($context);
+        require_capability('local/forumtranslation:viewtranslation', $context);
+
+        set_user_preference(manager::PREF_DIALOGSEEN . $cm->instance, 1, $USER->id);
+
         return ['success' => true];
     }
 

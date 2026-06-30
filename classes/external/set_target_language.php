@@ -20,6 +20,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_forumtranslation\manager;
 
 /**
  * Store the user target language and queue backlog translations
@@ -52,9 +53,33 @@ class set_target_language extends external_api {
      * @return array Operation status.
      */
     public static function execute(int $cmid, string $targetlang): array {
-        // TODO (Stage 5): validate context + capability, validate language
-        // against admin allowlist, set_user_preference(), and call
-        // manager::queue_forum_backlog() when a language was chosen.
+        global $USER;
+
+        [
+            'cmid' => $cmid,
+            'targetlang' => $targetlang,
+        ] = self::validate_parameters(self::execute_parameters(), [
+            'cmid' => $cmid,
+            'targetlang' => $targetlang,
+        ]);
+
+        $cm = get_coursemodule_from_id('forum', $cmid, 0, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        self::validate_context($context);
+        require_capability('local/forumtranslation:viewtranslation', $context);
+
+        // An empty value disables translation for the user (AK-006c.6).
+        if ($targetlang !== '' && !in_array($targetlang, manager::get_allowed_languages(), true)) {
+            return ['success' => false];
+        }
+
+        set_user_preference(manager::PREF_TARGETLANG, $targetlang, $USER->id);
+        manager::purge_active_languages($cm->instance);
+
+        if ($targetlang !== '') {
+            manager::queue_forum_backlog($cm->instance, $targetlang);
+        }
+
         return ['success' => true];
     }
 
