@@ -16,6 +16,12 @@
 
 namespace local_forumtranslation;
 
+use local_forumtranslation\anonymizer\anonymizer;
+use local_forumtranslation\anonymizer\masked_content;
+use local_forumtranslation\task\translate_post;
+use local_forumtranslation\task\translate_forum_backlog;
+use local_forumtranslation\translator\factory;
+
 /**
  * Central business logic: per-forum settings, translation queueing,
  * cache access and invalidation.
@@ -120,10 +126,9 @@ class manager {
      * @return void
      */
     public static function queue_post_translations(int $postid, int $forumid): void {
-        // TODO (Stage 4): resolve active target languages from user
-        // preferences of users with viewtranslation capability (MUC
-        // cached), create pending cache rows (dedupe via unique index)
-        // and queue one translate_post ad-hoc task per language.
+        foreach (self::get_active_languages($forumid) as $targetlang) {
+            self::queue_single_translation($postid, $forumid, $targetlang);
+        }
     }
 
     /**
@@ -135,8 +140,12 @@ class manager {
      * @return void
      */
     public static function queue_forum_backlog(int $forumid, string $targetlang): void {
-        // TODO (Stage 4): queue a translate_forum_backlog ad-hoc task that
-        // processes missing translations in batches (batchsize setting).
+        if (!in_array($targetlang, self::get_allowed_languages(), true)) {
+            return;
+        }
+        $task = new translate_forum_backlog();
+        $task->set_custom_data(['forumid' => $forumid, 'targetlang' => $targetlang]);
+        \core\task\manager::queue_adhoc_task($task);
     }
 
     /**
@@ -161,5 +170,260 @@ class manager {
     public static function purge_cache(): void {
         global $DB;
         $DB->delete_records('local_forumtranslation_cache');
+    }
+
+    /**
+     * Run the full translation pipeline for one post and language and
+     * store the result in the cache (US-007, US-015).
+     *
+     * Pipeline: load -> mask -> translate -> unmask -> store.
+     *
+     * @param int    $postid     Forum post id.
+     * @param int    $forumid    Forum instance id.
+     * @param string $targetlang Target language code.
+     * @return void
+     * @throws \moodle_exception Re-thrown on backend failure to trigger Moodle's ad-hoc retry.
+     */
+    public static function process_translation(int $postid, int $forumid, string $targetlang): void {
+        global $DB;
+
+        $post = $DB->get_record('forum_posts', ['id' => $postid], 'id, message');
+        if ($post === false) {
+            // Post was deleted in the meantime; drop any pending cache row.
+            $DB->delete_records('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang]);
+            return;
+        }
+
+        $anonymise = anonymizer::is_enabled();
+        $anonymizer = new anonymizer();
+        $masked = $anonymise
+            ? $anonymizer->mask($post->message, self::get_forum_courseid($forumid))
+            : new masked_content($post->message, []);
+
+        $translator = factory::create();
+
+        try {
+            $result = $translator->translate($masked->text, $targetlang);
+        } catch (\Throwable $e) {
+            // Transient/backend error: record failure and let Moodle retry (AK-007.7).
+            self::set_cache_status($postid, $targetlang, self::STATUS_FAILED, [
+                'failcount' => self::next_failcount($postid, $targetlang),
+            ]);
+            throw $e;
+        }
+
+        // Source equals target: nothing to translate (AK-007.4).
+        if ($result->sourcelang === $targetlang) {
+            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED);
+            return;
+        }
+
+        try {
+            $text = $anonymise ? $anonymizer->unmask($result->text, $masked) : $result->text;
+        } catch (\moodle_exception $e) {
+            // Deterministic failure (token lost): discard, do not retry.
+            self::set_cache_status($postid, $targetlang, self::STATUS_FAILED, [
+                'failcount' => self::next_failcount($postid, $targetlang),
+            ]);
+            debugging('local_forumtranslation: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return;
+        }
+
+        self::set_cache_status($postid, $targetlang, self::STATUS_DONE, [
+            'sourcelang' => $result->sourcelang,
+            'translation' => $text,
+            'service' => $translator->get_name(),
+        ]);
+
+        if (get_config('local_forumtranslation', 'enablelogging')) {
+            debugging(sprintf(
+                'local_forumtranslation: cached post %d %s->%s via %s',
+                $postid,
+                $result->sourcelang,
+                $targetlang,
+                $translator->get_name()
+            ), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
+     * Posts of a forum that have no cache entry for a target language yet
+     * (AK-010.2: existing translations are reused).
+     *
+     * @param int    $forumid    Forum instance id.
+     * @param string $targetlang Target language code.
+     * @param int    $limit      Maximum number of post ids to return.
+     * @return int[] Post ids without a translation, oldest first.
+     */
+    public static function get_untranslated_posts(int $forumid, string $targetlang, int $limit): array {
+        global $DB;
+        $sql = "SELECT p.id
+                  FROM {forum_posts} p
+                  JOIN {forum_discussions} d ON d.id = p.discussion
+             LEFT JOIN {local_forumtranslation_cache} c ON c.postid = p.id AND c.targetlang = :targetlang
+                 WHERE d.forum = :forumid AND c.id IS NULL
+              ORDER BY p.id ASC";
+        $records = $DB->get_records_sql($sql, ['targetlang' => $targetlang, 'forumid' => $forumid], 0, $limit);
+        return array_keys($records);
+    }
+
+    /**
+     * Active target languages of a forum, derived from the target-language
+     * preferences of users who may see translations (AK-007.9), MUC-cached.
+     *
+     * @param int $forumid Forum instance id.
+     * @return string[] Distinct, allowed target language codes.
+     */
+    public static function get_active_languages(int $forumid): array {
+        $cache = \cache::make('local_forumtranslation', 'activelanguages');
+        $cached = $cache->get($forumid);
+        if ($cached !== false) {
+            return $cached;
+        }
+        $cm = get_coursemodule_from_instance('forum', $forumid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
+        $langs = self::resolve_active_languages(\context_module::instance($cm->id));
+        $cache->set($forumid, $langs);
+        return $langs;
+    }
+
+    /**
+     * Invalidate the cached set of active languages for a forum.
+     *
+     * @param int $forumid Forum instance id.
+     * @return void
+     */
+    public static function purge_active_languages(int $forumid): void {
+        \cache::make('local_forumtranslation', 'activelanguages')->delete($forumid);
+    }
+
+    /**
+     * The target language codes allowed by the admin setting (AK-003.4).
+     *
+     * @return string[] Allowed language codes.
+     */
+    public static function get_allowed_languages(): array {
+        $config = get_config('local_forumtranslation', 'languages');
+        if (empty($config)) {
+            return ['de', 'en', 'es', 'it', 'fr'];
+        }
+        return array_values(array_filter(explode(',', $config)));
+    }
+
+    /**
+     * Resolve the distinct target languages chosen by users with the
+     * viewtranslation capability in a forum context.
+     *
+     * @param \context $context Forum module context.
+     * @return string[] Distinct, allowed target language codes.
+     */
+    private static function resolve_active_languages(\context $context): array {
+        global $DB;
+        $users = get_enrolled_users($context, 'local/forumtranslation:viewtranslation', 0, 'u.id');
+        if (empty($users)) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($users), SQL_PARAMS_NAMED);
+        $params['pref'] = self::PREF_TARGETLANG;
+        $values = $DB->get_fieldset_select(
+            'user_preferences',
+            'DISTINCT value',
+            "name = :pref AND userid {$insql}",
+            $params
+        );
+        return array_values(array_intersect($values, self::get_allowed_languages()));
+    }
+
+    /**
+     * Create a pending cache row and queue a single translate_post task,
+     * deduplicating via the (postid, targetlang) unique index (AK-007.1).
+     *
+     * @param int    $postid     Forum post id.
+     * @param int    $forumid    Forum instance id.
+     * @param string $targetlang Target language code.
+     * @return void
+     */
+    private static function queue_single_translation(int $postid, int $forumid, string $targetlang): void {
+        global $DB;
+        if ($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang])) {
+            return;
+        }
+        try {
+            $now = time();
+            $DB->insert_record('local_forumtranslation_cache', (object) [
+                'postid' => $postid,
+                'targetlang' => $targetlang,
+                'status' => self::STATUS_PENDING,
+                'failcount' => 0,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+        } catch (\dml_exception $e) {
+            // Lost the unique-index race against a concurrent request.
+            return;
+        }
+        $task = new translate_post();
+        $task->set_custom_data(['postid' => $postid, 'forumid' => $forumid, 'targetlang' => $targetlang]);
+        \core\task\manager::queue_adhoc_task($task);
+    }
+
+    /**
+     * Insert or update a cache row with the given status and fields.
+     *
+     * @param int    $postid     Forum post id.
+     * @param string $targetlang Target language code.
+     * @param int    $status     One of the STATUS_* constants.
+     * @param array  $extra      Additional column => value pairs to set.
+     * @return void
+     */
+    private static function set_cache_status(int $postid, string $targetlang, int $status, array $extra = []): void {
+        global $DB;
+        $now = time();
+        $record = $DB->get_record('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang]);
+        if ($record === false) {
+            $record = (object) [
+                'postid' => $postid,
+                'targetlang' => $targetlang,
+                'failcount' => 0,
+                'timecreated' => $now,
+            ];
+        }
+        foreach ($extra as $column => $value) {
+            $record->{$column} = $value;
+        }
+        $record->status = $status;
+        $record->timemodified = $now;
+        if (empty($record->id)) {
+            $DB->insert_record('local_forumtranslation_cache', $record);
+        } else {
+            $DB->update_record('local_forumtranslation_cache', $record);
+        }
+    }
+
+    /**
+     * The next failure count for a cache row (current value + 1).
+     *
+     * @param int    $postid     Forum post id.
+     * @param string $targetlang Target language code.
+     * @return int Incremented failure count.
+     */
+    private static function next_failcount(int $postid, string $targetlang): int {
+        global $DB;
+        $current = $DB->get_field('local_forumtranslation_cache', 'failcount',
+            ['postid' => $postid, 'targetlang' => $targetlang]);
+        return ((int) $current) + 1;
+    }
+
+    /**
+     * Resolve the course id a forum belongs to.
+     *
+     * @param int $forumid Forum instance id.
+     * @return int Course id, 0 if the forum no longer exists.
+     */
+    private static function get_forum_courseid(int $forumid): int {
+        global $DB;
+        return (int) $DB->get_field('forum', 'course', ['id' => $forumid]);
     }
 }

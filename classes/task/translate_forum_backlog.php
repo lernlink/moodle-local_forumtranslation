@@ -36,10 +36,28 @@ class translate_forum_backlog extends \core\task\adhoc_task {
      * @return void
      */
     public function execute(): void {
-        // TODO (Stage 4):
-        // 1. Select up to batchsize posts of the forum without a cache
-        //    entry for targetlang (AK-010.2: reuse existing translations).
-        // 2. Run the same pipeline as translate_post per post.
-        // 3. If more posts remain, queue a new instance of this task.
+        $data = $this->get_custom_data();
+        $forumid = (int) $data->forumid;
+        $targetlang = (string) $data->targetlang;
+
+        if (!\local_forumtranslation\manager::is_forum_enabled($forumid)) {
+            return;
+        }
+
+        $batchsize = (int) get_config('local_forumtranslation', 'batchsize');
+        if ($batchsize <= 0) {
+            $batchsize = 50;
+        }
+
+        $postids = \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, $batchsize);
+        foreach ($postids as $postid) {
+            \local_forumtranslation\manager::process_translation($postid, $forumid, $targetlang);
+        }
+
+        // Re-queue while untranslated posts remain (AK-010.3).
+        if (count($postids) >= $batchsize
+                && \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, 1)) {
+            \local_forumtranslation\manager::queue_forum_backlog($forumid, $targetlang);
+        }
     }
 }

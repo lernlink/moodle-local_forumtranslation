@@ -35,16 +35,18 @@ class translate_post extends \core\task\adhoc_task {
      * @return void
      */
     public function execute(): void {
-        // TODO (Stage 4):
-        // 1. Load post; skip if deleted or forum disabled meanwhile.
-        // 2. anonymizer::mask() if enabled (in-memory map only).
-        // 3. factory::create()->translate() with auto language detection.
-        // 4. Skip + STATUS_NOTNEEDED if sourcelang === targetlang (AK-007.4)
-        //    or sourcelang unsupported (AK-009.3).
-        // 5. anonymizer::unmask() with token validation (discard on loss).
-        // 6. Store result in local_forumtranslation_cache (AK-015.1).
-        // 7. Log request if enablelogging is on (AK-017.2).
-        // 8. On failure: increment failcount, set STATUS_FAILED, rethrow
-        //    for Moodle retry handling (AK-007.7, AK-014).
+        $data = $this->get_custom_data();
+        $forumid = (int) $data->forumid;
+
+        // The forum may have been disabled after the task was queued.
+        if (!\local_forumtranslation\manager::is_forum_enabled($forumid)) {
+            return;
+        }
+
+        \local_forumtranslation\manager::process_translation(
+            (int) $data->postid,
+            $forumid,
+            (string) $data->targetlang
+        );
     }
 }
