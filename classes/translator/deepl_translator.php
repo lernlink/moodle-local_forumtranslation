@@ -33,10 +33,50 @@ class deepl_translator implements translator_interface {
 
     #[\Override]
     public function translate(string $html, string $targetlang): translation_result {
-        // TODO (Stage 3): POST to ENDPOINT via Moodle \curl with
-        // tag_handling=html, map 401/403/456 errors to specific log
-        // messages (AK-013.4), log usage in debug mode (AK-013.5).
-        throw new \coding_exception('Not implemented yet.');
+        $apikey = get_config('local_forumtranslation', 'deeplapikey');
+        if (empty($apikey)) {
+            throw new \moodle_exception('errornodeeplkey', 'local_forumtranslation');
+        }
+
+        $curl = new \curl();
+        $curl->setHeader('Authorization: DeepL-Auth-Key ' . $apikey);
+        $curl->setHeader('Content-Type: application/x-www-form-urlencoded');
+
+        $params = [
+            'text' => $html,
+            'target_lang' => self::map_target_lang($targetlang),
+            'tag_handling' => 'html',
+        ];
+
+        $response = $curl->post(self::ENDPOINT, $params, [
+            'CURLOPT_TIMEOUT' => 30,
+            'CURLOPT_CONNECTTIMEOUT' => 10,
+        ]);
+
+        $info = $curl->get_info();
+        $httpcode = (int) ($info['http_code'] ?? 0);
+        if ($httpcode !== 200) {
+            self::handle_http_error($httpcode);
+        }
+
+        $data = json_decode($response, true);
+        if (!is_array($data) || empty($data['translations'][0])) {
+            throw new \moodle_exception('errortranslation', 'local_forumtranslation');
+        }
+
+        $translation = $data['translations'][0];
+        $sourcelang = strtolower((string) ($translation['detected_source_language'] ?? ''));
+        $text = (string) ($translation['text'] ?? '');
+
+        if (get_config('local_forumtranslation', 'enablelogging')) {
+            debugging(
+                'local_forumtranslation DeepL: translated to ' . $targetlang
+                    . ' (detected source ' . $sourcelang . ')',
+                DEBUG_DEVELOPER
+            );
+        }
+
+        return new translation_result($text, $sourcelang);
     }
 
     #[\Override]
@@ -47,5 +87,37 @@ class deepl_translator implements translator_interface {
     #[\Override]
     public function get_name(): string {
         return 'deepl';
+    }
+
+    /**
+     * Map an internal language code to the DeepL target language code.
+     *
+     * @param string $lang Internal language code (de, en, es, it, fr).
+     * @return string DeepL target_lang value.
+     */
+    private static function map_target_lang(string $lang): string {
+        return match ($lang) {
+            'en' => 'EN-GB',
+            default => strtoupper($lang),
+        };
+    }
+
+    /**
+     * Map a non-200 DeepL HTTP status to a specific exception (AK-013.4).
+     *
+     * @param int $httpcode The HTTP status code returned by DeepL.
+     * @return void
+     * @throws \moodle_exception Always.
+     */
+    private static function handle_http_error(int $httpcode): void {
+        switch ($httpcode) {
+            case 401:
+            case 403:
+                throw new \moodle_exception('errordeeplauth', 'local_forumtranslation');
+            case 456:
+                throw new \moodle_exception('errordeeplquota', 'local_forumtranslation');
+            default:
+                throw new \moodle_exception('errordeeplhttp', 'local_forumtranslation', '', $httpcode);
+        }
     }
 }

@@ -30,21 +30,92 @@ class openai_translator implements translator_interface {
 
     #[\Override]
     public function translate(string $html, string $targetlang): translation_result {
-        // TODO (Stage 3): build the prompt, call \core_ai\manager with a
-        // generate_text action, parse the JSON response {lang, text} and
-        // validate that pseudonymisation tokens survived the round trip.
-        throw new \coding_exception('Not implemented yet.');
+        global $USER;
+
+        if (!$this->is_available()) {
+            throw new \moodle_exception('errornoprovider', 'local_forumtranslation');
+        }
+
+        $action = new \core_ai\aiactions\generate_text(
+            contextid: \context_system::instance()->id,
+            userid: (int) $USER->id,
+            prompttext: self::build_prompt($html, $targetlang),
+        );
+
+        $manager = \core\di::get(\core_ai\manager::class);
+        $response = $manager->process_action($action);
+
+        if (!$response->get_success()) {
+            throw new \moodle_exception(
+                'errortranslation',
+                'local_forumtranslation',
+                '',
+                $response->get_errormessage()
+            );
+        }
+
+        $data = $response->get_response_data();
+        $parsed = self::parse_response((string) ($data['generatedcontent'] ?? ''));
+
+        if (get_config('local_forumtranslation', 'enablelogging')) {
+            debugging(
+                'local_forumtranslation OpenAI: translated to ' . $targetlang
+                    . ' (detected source ' . $parsed->sourcelang . ')',
+                DEBUG_DEVELOPER
+            );
+        }
+
+        return $parsed;
     }
 
     #[\Override]
     public function is_available(): bool {
-        // TODO (Stage 3): check that an AI provider with generate_text
-        // capability is enabled in the core_ai subsystem (AK-012.3).
-        return false;
+        return \core_ai\manager::is_action_available(\core_ai\aiactions\generate_text::class);
     }
 
     #[\Override]
     public function get_name(): string {
         return 'openai';
+    }
+
+    /**
+     * Build the prompt instructing the model to detect the source
+     * language and translate in a single call (AK-009.1, AK-012.5).
+     *
+     * @param string $html       Original post content (HTML).
+     * @param string $targetlang Target language code.
+     * @return string The complete prompt text.
+     */
+    private static function build_prompt(string $html, string $targetlang): string {
+        return 'You are a professional translator for an online learning platform. '
+            . 'Detect the source language of the HTML content below and translate it into the language '
+            . 'with ISO 639-1 code "' . $targetlang . '". '
+            . 'Preserve all HTML tags and attributes exactly. '
+            . 'Never translate, alter or remove placeholder tokens of the form {{PII_1}}, {{PII_2}} etc.; '
+            . 'keep them verbatim. '
+            . 'Respond with a single minified JSON object and nothing else, in the exact form '
+            . '{"lang":"<ISO 639-1 source language code>","text":"<translated HTML>"}. '
+            . "Content:\n" . $html;
+    }
+
+    /**
+     * Parse and validate the model's JSON response.
+     *
+     * @param string $content Raw generated content from the AI provider.
+     * @return translation_result Validated translation result.
+     * @throws \moodle_exception If the response is not valid JSON in the expected shape.
+     */
+    private static function parse_response(string $content): translation_result {
+        $content = trim($content);
+        // Strip Markdown code fences the model may add around the JSON.
+        $content = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', $content);
+        $content = trim($content);
+
+        $decoded = json_decode($content, true);
+        if (!is_array($decoded) || !isset($decoded['lang'], $decoded['text'])) {
+            throw new \moodle_exception('errorinvalidresponse', 'local_forumtranslation');
+        }
+
+        return new translation_result((string) $decoded['text'], strtolower((string) $decoded['lang']));
     }
 }

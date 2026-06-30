@@ -105,6 +105,11 @@ $string['errornoprovider'] = 'No OpenAI provider is configured in the Moodle AI 
 $string['errornodeeplkey'] = 'No DeepL API key is configured.';
 $string['errorunsupportedlang'] = 'The detected source language is not supported.';
 $string['errortokenlost'] = 'The translation response did not preserve all pseudonymisation placeholders and was discarded.';
+$string['errortranslation'] = 'The translation service returned an unexpected response.';
+$string['errorinvalidresponse'] = 'The AI provider did not return a valid translation response.';
+$string['errordeeplauth'] = 'DeepL authentication failed. Check the configured API key.';
+$string['errordeeplquota'] = 'The DeepL translation quota has been exceeded.';
+$string['errordeeplhttp'] = 'The DeepL API returned HTTP error code {$a}.';
 
 // Privacy API.
 $string['privacy:metadata:preference:targetlang'] = 'The target language the user selected for automatic forum translation.';

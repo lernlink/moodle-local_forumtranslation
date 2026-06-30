@@ -5,3 +5,6 @@ composer.lock
 .idea/
 .vscode/
 amd/build/
+
+# Local-only Russian translation of the technical specification
+docs/technical-specification.ru.md
