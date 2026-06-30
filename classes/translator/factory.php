@@ -25,6 +25,9 @@ namespace local_forumtranslation\translator;
  */
 class factory {
 
+    /** @var translator_interface|null Backend injected by unit tests. */
+    private static ?translator_interface $testtranslator = null;
+
     /**
      * Create the configured translator backend.
      *
@@ -32,11 +35,28 @@ class factory {
      * @throws \moodle_exception If the configured backend is unknown.
      */
     public static function create(): translator_interface {
+        if (defined('PHPUNIT_TEST') && PHPUNIT_TEST && self::$testtranslator !== null) {
+            return self::$testtranslator;
+        }
         $service = get_config('local_forumtranslation', 'service') ?: 'openai';
         return match ($service) {
             'openai' => new openai_translator(),
             'deepl' => new deepl_translator(),
             default => throw new \moodle_exception('errornoprovider', 'local_forumtranslation'),
         };
+    }
+
+    /**
+     * Inject a fake translator backend for unit tests.
+     *
+     * @param translator_interface|null $translator Backend to return from create(), null to reset.
+     * @return void
+     * @throws \coding_exception If called outside the PHPUnit environment.
+     */
+    public static function phpunit_set_translator(?translator_interface $translator): void {
+        if (!defined('PHPUNIT_TEST') || !PHPUNIT_TEST) {
+            throw new \coding_exception('phpunit_set_translator() is only available in unit tests');
+        }
+        self::$testtranslator = $translator;
     }
 }
