@@ -32,11 +32,21 @@ namespace local_forumtranslation\anonymizer;
 class anonymizer {
 
     /** @var string Token template, sprintf'd with a sequence number. */
-    const TOKEN_TEMPLATE = '{{PII_%d}}';
+    const TOKEN_TEMPLATE = '{{PII_%s_%s}}';
 
     /** @var string Wrapper keeping tokens untouched by HTML-aware backends (DeepL). */
     const TOKEN_WRAPPER = '<span translate="no">%s</span>';
 
+    /** @var array Array with infos about available anonymisers */
+    const ANONMYSIERS = [
+        'iban' => [self::class, 'mask_iban'],
+        'email' => [self::class, 'mask_email'],
+        'phone' => [self::class, 'mask_phone'],
+        'participantnames' => [self::class, 'mask_participantnames'],
+        'ips' => [self::class, 'mask_ips'],
+        'exturls' => [self::class, 'mask_exturls']
+    ];
+    
     /**
      * Replace personal data in the content with placeholder tokens.
      *
@@ -52,9 +62,178 @@ class anonymizer {
      * @return masked_content Masked text plus in-memory token map.
      */
     public function mask(string $html, int $courseid): masked_content {
-        // TODO (Stage 4b): implement regex detectors and the participant
-        // name lookup (cached per course), replacing matches with tokens.
-        return new masked_content($html, []);
+        // Load all enabled anonymisers.
+        $enabled_anonymisers = explode(',', get_config('local_forumtranslation', 'anonymisecategories'));
+        $tokens = [];
+        
+        // Load all available anonymisers and their callback.
+        foreach(SELF::ANONMYSIERS as $anonymiser => $callback) {
+            if (!in_array($anonymiser, $enabled_anonymisers)) {
+                continue;
+            }
+            
+            // Finally call it.
+            call_user_func_array($callback, [&$html, &$tokens, $courseid]);
+        }
+
+        return new masked_content($html, [$tokens]);
+    }
+    
+    /**
+     * Replace emails with placeholder tokens.
+     *
+     * @param string $html     The original post content (HTML).
+     * @param array $tokens    Array of tokens and matching values.
+     * @param int   $courseid Course id used to resolve some specific data.
+     * @return void
+     */
+    public static function mask_email(string &$html, array &$tokens, int $courseid): void {
+        $html = preg_replace_callback(
+            '/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/',
+            function ($match) use (&$tokens) {
+                $token = sprintf(self::TOKEN_TEMPLATE, 'email', md5($match[0]));
+                $tokens[$token] = $match[0];
+                return $token;
+            },
+            $html
+        ); 
+    }
+    
+    /**
+     * Replace IBANS with placeholder tokens.
+     *
+     * @param string $html     The original post content (HTML).
+     * @param array $tokens    Array of tokens and matching values.
+     * @param int   $courseid Course id used to resolve some specific data.
+     * @return void
+     */
+    public static function mask_iban(string &$html, array &$tokens, int $courseid): void {
+        $html = preg_replace_callback(
+            '/\b[A-Za-z]{2}[ \t]?[0-9]{2}(?:[ \t]?[A-Za-z0-9]{4}){2,7}[ \t]?[A-Za-z0-9]{1,4}\b/',
+            function ($match) use (&$tokens) {
+                $token = sprintf(self::TOKEN_TEMPLATE, 'iban', md5($match[0]));
+                $tokens[$token] = $match[0];
+                return $token;
+            },
+            $html
+        );
+    }
+    
+    /**
+     * Replace external URLs with placeholder tokens.
+     *
+     * @param string $html     The original post content (HTML).
+     * @param array $tokens    Array of tokens and matching values.
+     * @param int   $courseid Course id used to resolve some specific data.
+     * @return void
+     */
+    public static function mask_exturls(string &$html, array &$tokens, int $courseid): void {
+        $html = preg_replace_callback(
+            '/\bhttps?:\/\/[^\s"\'<>]+/i',
+            function ($match) use (&$tokens) {
+                $token = sprintf(self::TOKEN_TEMPLATE, 'exturl', md5($match[0]));
+                $tokens[$token] = $match[0];
+                return $token;
+            },
+            $html
+        );
+    }
+
+    /**
+     * Replace participant names of the course with placeholder tokens.
+     *
+     * @param string $html     The original post content (HTML).
+     * @param array $tokens    Array of tokens and matching values.
+     * @param int   $courseid Course id used to resolve some specific data.
+     * @return void
+     */
+    public static function mask_participantnames(string &$html, array &$tokens, int $courseid): void {
+        // Static var for caching the participant-names.
+        static $participantnamescache = [];
+
+        // We did not checked yet.
+        if (!isset($participantnamescache[$courseid])) {
+            $participantnames = [];
+            
+            // Get the instace of the course.
+            $context = \context_course::instance($courseid);
+
+            // Load ALL enrolles users.
+            foreach (get_enrolled_users($context) as $user) {
+                // Add it with ID and the generated full name.
+                $participantnames[$user->id] = \fullname($user);
+            }
+            
+            // Finally to cache.
+            $participantnamescache[$courseid] = $participantnames;
+        }
+
+        // Generate the tokens and replace the real names.
+        foreach ($participantnamescache[$courseid] as $id => $fullname) {
+            $token = sprintf(self::TOKEN_TEMPLATE, 'participantnames', $id);
+            $html = str_ireplace($fullname, $token, $html);
+            $tokens[$token] = $fullname;
+        }
+}
+
+    /**
+     * Replace ips with placeholder tokens.
+     *
+     * @param string $html     The original post content (HTML).
+     * @param array $tokens    Array of tokens and matching values.
+     * @param int   $courseid Course id used to resolve some specific data.
+     * @return void
+     */
+    public static function mask_ips(string &$html, array &$tokens, int $courseid): void {
+        $patterns = [
+            '/\b(?:\d{1,3}\.){3}\d{1,3}\b/',
+            '/(?<![:\w])(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}(?![:\w])/',
+        ];
+        // Loop throught every IP-regex.
+        foreach($patterns as $regex) {
+            
+            // Replace the HTML with the token.
+            $html = preg_replace_callback(
+               $regex,
+                function ($match) use (&$tokens) {
+                    $token = sprintf(self::TOKEN_TEMPLATE, 'ip', md5($match[0]));
+                    $tokens[$token] = $match[0];
+                    return $token;
+                },
+                $html
+            );
+        }
+    }
+    /**
+     * Replace phone numbers (DACH) with placeholder tokens.
+     *
+     * @param string $html     The original post content (HTML).
+     * @param array $tokens    Array of tokens and matching values.
+     * @param int   $courseid Course id used to resolve some specific data.
+     * @return void
+     */
+    public static function mask_phone(string &$html, array &$tokens, int $courseid): void {
+        // Array with patterns for phone numbers.
+        $patterns = [
+            'de' => '/(?<!\w)(?:(?:\+49|0049)[ \/.\-]?(?:\(0\)[ \/.\-]?)?|0)[1-9][0-9]{0,4}(?:[ \/.\-]?[0-9]{2,4}){1,4}(?!\w)/',
+            'at' => '/(?<!\w)(?:(?:\+43|0043)[ \/.\-]?(?:\(0\)[ \/.\-]?)?|0)[1-9][0-9]{0,4}(?:[ \/.\-]?[0-9]{2,4}){1,4}(?!\w)/',
+            'ch' => '/(?<!\w)(?:(?:\+41|0041)[ \/.\-]?(?:\(0\)[ \/.\-]?)?|0)[1-9][0-9]{0,4}(?:[ \/.\-]?[0-9]{2,4}){1,4}(?!\w)/',
+        ];
+        
+        // Loop throught every phone-regex.
+        foreach($patterns as $regex) {
+            
+            // Replace the HTML with the token.
+            $html = preg_replace_callback(
+               $regex,
+                function ($match) use (&$tokens) {
+                    $token = sprintf(self::TOKEN_TEMPLATE, 'phone', md5($match[0]));
+                    $tokens[$token] = $match[0];
+                    return $token;
+                },
+                $html
+            );
+        }
     }
 
     /**
@@ -67,6 +246,16 @@ class anonymizer {
      *                           (the translation must then be discarded, AK fail-safe).
      */
     public function unmask(string $translated, masked_content $masked): string {
+        $tokens = $masked->map[0];
+        
+        foreach($tokens as $token => $value) {
+            $translated = str_replace($token, $value, $translated, $count);
+            
+            if ($count == 0) {
+                // ERROR, TOKEN NOT FOUND!
+            }
+        }
+
         // TODO (Stage 4b): verify every token from the map is present in
         // $translated (throw errortokenlost otherwise), then replace all
         // tokens (and their wrapper spans) with the original values.

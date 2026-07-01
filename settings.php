@@ -122,11 +122,13 @@ if ($hassiteconfig) {
         'local_forumtranslation/anonymisecategories',
         get_string('settings_anonymisecategories', 'local_forumtranslation'),
         get_string('settings_anonymisecategories_desc', 'local_forumtranslation'),
-        ['email' => 1, 'phone' => 1, 'iban' => 1, 'participantnames' => 1],
+        ['email' => 1, 'phone' => 1, 'iban' => 1, 'ips' => 1, 'exturls' => 0, 'participantnames' => 1],
         [
             'email' => get_string('anoncat_email', 'local_forumtranslation'),
             'phone' => get_string('anoncat_phone', 'local_forumtranslation'),
             'iban' => get_string('anoncat_iban', 'local_forumtranslation'),
+            'ips' => get_string('anoncat_ips', 'local_forumtranslation'),
+            'exturls' => get_string('anoncat_exturls', 'local_forumtranslation'),
             'participantnames' => get_string('anoncat_participantnames', 'local_forumtranslation'),
         ]
     ));
