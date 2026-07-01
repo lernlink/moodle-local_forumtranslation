@@ -183,10 +183,31 @@ const onLanguageChange = async(select, config, poller, langName) => {
     config.targetlang = targetlang;
     poller.stop();
     resetBlocks();
+    await updateHint(config, langName);
     if (targetlang) {
         await loadTranslations(config, poller, langName);
     }
     select.disabled = false;
+};
+
+/**
+ * Refresh the info banner text so it matches the current target language.
+ *
+ * @param {Object} config Page config.
+ * @param {Function} langName Language code to display name resolver.
+ * @returns {Promise<void>}
+ */
+const updateHint = async(config, langName) => {
+    if (!config.showhint) {
+        return;
+    }
+    const hint = document.querySelector('[data-region="local-forumtranslation-hint"]');
+    if (!hint) {
+        return;
+    }
+    hint.textContent = config.targetlang
+        ? await getString('hintwithlang', COMPONENT, langName(config.targetlang))
+        : await getString('hintnolang', COMPONENT);
 };
 
 /**
