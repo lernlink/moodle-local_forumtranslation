@@ -75,6 +75,25 @@ final class manager_test extends \advanced_testcase {
         return (int) $discussion->firstpost;
     }
 
+    /**
+     * Create a private reply to a post.
+     *
+     * @param int $parentid Parent post id.
+     * @return int The private reply post id.
+     */
+    private function create_private_reply(int $parentid): int {
+        global $DB;
+        $parent = $DB->get_record('forum_posts', ['id' => $parentid]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $reply = $this->forumgenerator->create_post((object) [
+            'discussion' => $parent->discussion,
+            'parent' => $parent->id,
+            'userid' => $teacher->id,
+            'privatereplyto' => $parent->userid,
+        ]);
+        return (int) $reply->id;
+    }
+
     public function test_set_and_get_forum_enabled(): void {
         $this->assertFalse(manager::is_forum_enabled($this->forum->id));
 
@@ -126,6 +145,59 @@ final class manager_test extends \advanced_testcase {
 
         // A cache row for a different language does not exclude the post.
         $this->assertEqualsCanonicalizing([$post1, $post2], manager::get_untranslated_posts($this->forum->id, 'es', 10));
+    }
+
+    public function test_get_untranslated_posts_skips_deleted_posts_and_private_replies(): void {
+        global $DB;
+        $firstpost = $this->create_post('Erster Beitrag');
+        $deleted = $this->create_post('Gelöscht');
+        $DB->set_field('forum_posts', 'deleted', 1, ['id' => $deleted]);
+        $privatereply = $this->create_private_reply($firstpost);
+
+        $untranslated = manager::get_untranslated_posts($this->forum->id, 'fr', 10);
+
+        $this->assertSame([$firstpost], $untranslated);
+        $this->assertNotContains($privatereply, $untranslated);
+    }
+
+    public function test_queue_post_translations_skips_private_replies(): void {
+        global $DB;
+        $firstpost = $this->create_post();
+        $privatereply = $this->create_private_reply($firstpost);
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        set_user_preference(manager::PREF_TARGETLANG, 'fr', $student->id);
+        manager::purge_active_languages($this->forum->id);
+
+        manager::queue_post_translations($privatereply, $this->forum->id);
+
+        $this->assertFalse($DB->record_exists('local_forumtranslation_cache', ['postid' => $privatereply]));
+        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(translate_post::class));
+    }
+
+    public function test_delete_orphaned_data(): void {
+        global $DB;
+        $kept = $this->create_post();
+        $deleted = $this->create_post();
+        $DB->set_field('forum_posts', 'deleted', 1, ['id' => $deleted]);
+        foreach ([$kept, $deleted, 999999] as $postid) {
+            $DB->insert_record('local_forumtranslation_cache', (object) [
+                'postid' => $postid,
+                'targetlang' => 'fr',
+                'status' => manager::STATUS_DONE,
+                'failcount' => 0,
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+        }
+        manager::set_forum_enabled($this->forum->id, true);
+        manager::set_forum_enabled(999999, true);
+
+        manager::delete_orphaned_data();
+
+        $remaining = $DB->get_fieldset_select('local_forumtranslation_cache', 'postid', '1 = 1');
+        $this->assertSame([$kept], array_map('intval', $remaining));
+        $this->assertTrue($DB->record_exists('local_forumtranslation_forum', ['forumid' => $this->forum->id]));
+        $this->assertFalse($DB->record_exists('local_forumtranslation_forum', ['forumid' => 999999]));
     }
 
     public function test_retry_translation_only_for_failed_rows(): void {

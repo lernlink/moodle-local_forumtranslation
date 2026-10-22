@@ -114,6 +114,15 @@ $string['errordeeplquota'] = 'The DeepL translation quota has been exceeded.';
 $string['errordeeplhttp'] = 'The DeepL API returned HTTP error code {$a}.';
 
 // Privacy API.
+$string['privacy:metadata:cache'] = 'Machine translations of forum posts. They are derived from the post content and are treated as data of the post author.';
+$string['privacy:metadata:cache:postid'] = 'The ID of the translated forum post.';
+$string['privacy:metadata:cache:service'] = 'The translation service that produced the translation.';
+$string['privacy:metadata:cache:sourcelang'] = 'The detected language of the original post.';
+$string['privacy:metadata:cache:targetlang'] = 'The language the post was translated into.';
+$string['privacy:metadata:cache:timecreated'] = 'The time the translation was requested.';
+$string['privacy:metadata:cache:timemodified'] = 'The time the translation was last updated.';
+$string['privacy:metadata:cache:translation'] = 'The translated post content.';
+$string['privacy:translations'] = 'Automatic translations';
 $string['privacy:metadata:preference:targetlang'] = 'The target language the user selected for automatic forum translation.';
 $string['privacy:metadata:preference:dialogseen'] = 'Whether the user has dismissed the translation info dialog for a forum.';
 $string['privacy:metadata:external'] = 'Forum post content (pseudonymised if enabled) is sent to the configured external translation service.';

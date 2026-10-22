@@ -17,7 +17,8 @@
 namespace local_forumtranslation;
 
 /**
- * Event observers queueing translations on forum activity (US-007, US-015).
+ * Event observers queueing translations on forum activity (US-007, US-015)
+ * and deleting translations together with their posts (US-017, GDPR).
  *
  * @package    local_forumtranslation
  * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
@@ -70,5 +71,55 @@ class observer {
             return;
         }
         manager::invalidate_post((int) $event->objectid, $forumid);
+    }
+
+    /**
+     * A post was deleted: delete its translations (GDPR).
+     *
+     * Also covers deleted discussions, forums and courses: mod_forum
+     * deletes their posts one by one with this event.
+     *
+     * @param \mod_forum\event\post_deleted $event The event.
+     * @return void
+     */
+    public static function post_deleted(\mod_forum\event\post_deleted $event): void {
+        manager::delete_post_translations((int) $event->objectid);
+    }
+
+    /**
+     * A course module was deleted: drop the per-forum setting.
+     *
+     * @param \core\event\course_module_deleted $event The event.
+     * @return void
+     */
+    public static function course_module_deleted(\core\event\course_module_deleted $event): void {
+        if (($event->other['modulename'] ?? '') !== 'forum') {
+            return;
+        }
+        manager::delete_forum_settings((int) $event->other['instanceid']);
+    }
+
+    /**
+     * A course reset finished: remove translations of posts the reset deleted.
+     *
+     * forum_reset_userdata() deletes posts without triggering post_deleted.
+     *
+     * @param \core\event\course_reset_ended $event The event.
+     * @return void
+     */
+    public static function course_reset_ended(\core\event\course_reset_ended $event): void {
+        manager::delete_orphaned_data();
+    }
+
+    /**
+     * The contents of a course were deleted: remove settings of deleted forums.
+     *
+     * Course deletion removes forums without triggering course_module_deleted.
+     *
+     * @param \core\event\course_content_deleted $event The event.
+     * @return void
+     */
+    public static function course_content_deleted(\core\event\course_content_deleted $event): void {
+        manager::delete_orphaned_data();
     }
 }

@@ -39,4 +39,21 @@ $observers = [
         'eventname' => '\mod_forum\event\post_updated',
         'callback' => '\local_forumtranslation\observer::post_updated',
     ],
+    // US-017 (GDPR): translations are deleted together with their posts and forums.
+    [
+        'eventname' => '\mod_forum\event\post_deleted',
+        'callback' => '\local_forumtranslation\observer::post_deleted',
+    ],
+    [
+        'eventname' => '\core\event\course_module_deleted',
+        'callback' => '\local_forumtranslation\observer::course_module_deleted',
+    ],
+    [
+        'eventname' => '\core\event\course_reset_ended',
+        'callback' => '\local_forumtranslation\observer::course_reset_ended',
+    ],
+    [
+        'eventname' => '\core\event\course_content_deleted',
+        'callback' => '\local_forumtranslation\observer::course_content_deleted',
+    ],
 ];

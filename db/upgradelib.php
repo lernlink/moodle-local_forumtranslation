@@ -22,8 +22,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Rename the legacy 'openai' service identifier to 'coreai'.
  *
@@ -41,4 +39,39 @@ function local_forumtranslation_rename_openai_service(): void {
     }
 
     $DB->set_field('local_forumtranslation_cache', 'service', 'coreai', ['service' => 'openai']);
+}
+
+/**
+ * Delete translations of deleted posts and settings of deleted forums.
+ *
+ * Earlier versions did not react to post, forum or course deletion, so
+ * existing sites may hold translations of posts that no longer exist.
+ * They are personal data of the post author and must be removed.
+ * Kept separate from manager::delete_orphaned_data() so this upgrade step
+ * does not change if the runtime API changes later.
+ *
+ * @return void
+ */
+function local_forumtranslation_delete_orphaned_data(): void {
+    global $DB;
+
+    $cacheids = $DB->get_fieldset_sql(
+        "SELECT c.id
+           FROM {local_forumtranslation_cache} c
+      LEFT JOIN {forum_posts} p ON p.id = c.postid
+          WHERE p.id IS NULL OR p.deleted = 1"
+    );
+    foreach (array_chunk($cacheids, 1000) as $chunk) {
+        $DB->delete_records_list('local_forumtranslation_cache', 'id', $chunk);
+    }
+
+    $settingids = $DB->get_fieldset_sql(
+        "SELECT s.id
+           FROM {local_forumtranslation_forum} s
+      LEFT JOIN {forum} f ON f.id = s.forumid
+          WHERE f.id IS NULL"
+    );
+    foreach (array_chunk($settingids, 1000) as $chunk) {
+        $DB->delete_records_list('local_forumtranslation_forum', 'id', $chunk);
+    }
 }

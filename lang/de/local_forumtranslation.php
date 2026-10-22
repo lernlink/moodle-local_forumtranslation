@@ -114,6 +114,15 @@ $string['errordeeplquota'] = 'Das DeepL-Übersetzungskontingent wurde überschri
 $string['errordeeplhttp'] = 'Die DeepL-API hat den HTTP-Fehlercode {$a} zurückgegeben.';
 
 // Privacy API.
+$string['privacy:metadata:cache'] = 'Maschinelle Übersetzungen von Forenbeiträgen. Sie werden aus dem Beitragsinhalt erzeugt und als Daten der Autor:in des Beitrags behandelt.';
+$string['privacy:metadata:cache:postid'] = 'Die ID des übersetzten Forenbeitrags.';
+$string['privacy:metadata:cache:service'] = 'Der Übersetzungsdienst, der die Übersetzung erstellt hat.';
+$string['privacy:metadata:cache:sourcelang'] = 'Die erkannte Sprache des Originalbeitrags.';
+$string['privacy:metadata:cache:targetlang'] = 'Die Sprache, in die der Beitrag übersetzt wurde.';
+$string['privacy:metadata:cache:timecreated'] = 'Der Zeitpunkt, zu dem die Übersetzung angefordert wurde.';
+$string['privacy:metadata:cache:timemodified'] = 'Der Zeitpunkt der letzten Aktualisierung der Übersetzung.';
+$string['privacy:metadata:cache:translation'] = 'Der übersetzte Beitragsinhalt.';
+$string['privacy:translations'] = 'Automatische Übersetzungen';
 $string['privacy:metadata:preference:targetlang'] = 'Die vom/von der Nutzer:in gewählte Zielsprache für die automatische Forenübersetzung.';
 $string['privacy:metadata:preference:dialogseen'] = 'Ob der/die Nutzer:in den Info-Dialog zur Übersetzung für ein Forum bestätigt hat.';
 $string['privacy:metadata:external'] = 'Foreninhalte (pseudonymisiert, falls aktiviert) werden an den konfigurierten externen Übersetzungsdienst gesendet.';

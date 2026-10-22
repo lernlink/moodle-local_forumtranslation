@@ -121,11 +121,19 @@ class manager {
      * Queue translation tasks for one post into all active target
      * languages of the forum (AK-007.1, AK-007.9).
      *
+     * Deleted posts and private replies are never translated: private
+     * replies are visible to two people only and must not be sent to an
+     * external service for every active language of the forum.
+     *
      * @param int $postid  Forum post id.
      * @param int $forumid Forum instance id.
      * @return void
      */
     public static function queue_post_translations(int $postid, int $forumid): void {
+        global $DB;
+        if (!$DB->record_exists('forum_posts', ['id' => $postid, 'deleted' => 0, 'privatereplyto' => 0])) {
+            return;
+        }
         foreach (self::get_active_languages($forumid) as $targetlang) {
             self::queue_single_translation($postid, $forumid, $targetlang);
         }
@@ -200,6 +208,63 @@ class manager {
     }
 
     /**
+     * Delete all cached translations of a post (post deleted).
+     *
+     * @param int $postid Forum post id.
+     * @return void
+     */
+    public static function delete_post_translations(int $postid): void {
+        global $DB;
+        $DB->delete_records('local_forumtranslation_cache', ['postid' => $postid]);
+    }
+
+    /**
+     * Delete the per-forum setting of a forum that no longer exists.
+     *
+     * @param int $forumid Forum instance id.
+     * @return void
+     */
+    public static function delete_forum_settings(int $forumid): void {
+        global $DB;
+        $DB->delete_records('local_forumtranslation_forum', ['forumid' => $forumid]);
+        \cache::make('local_forumtranslation', 'forumenabled')->delete($forumid);
+        self::purge_active_languages($forumid);
+    }
+
+    /**
+     * Delete translations and forum settings whose post or forum is gone.
+     *
+     * mod_forum removes posts without events on course reset and on
+     * privacy deletion of a whole forum, and blanks posts (deleted = 1)
+     * on privacy deletion of a user. Translations of such posts are
+     * personal data of the author and must not outlive the post.
+     *
+     * @return void
+     */
+    public static function delete_orphaned_data(): void {
+        global $DB;
+        $cacheids = $DB->get_fieldset_sql(
+            "SELECT c.id
+               FROM {local_forumtranslation_cache} c
+          LEFT JOIN {forum_posts} p ON p.id = c.postid
+              WHERE p.id IS NULL OR p.deleted = 1"
+        );
+        foreach (array_chunk($cacheids, 1000) as $chunk) {
+            $DB->delete_records_list('local_forumtranslation_cache', 'id', $chunk);
+        }
+
+        $forumids = $DB->get_fieldset_sql(
+            "SELECT s.forumid
+               FROM {local_forumtranslation_forum} s
+          LEFT JOIN {forum} f ON f.id = s.forumid
+              WHERE f.id IS NULL"
+        );
+        foreach ($forumids as $forumid) {
+            self::delete_forum_settings((int) $forumid);
+        }
+    }
+
+    /**
      * Run the full translation pipeline for one post and language and
      * store the result in the cache (US-007, US-015).
      *
@@ -217,14 +282,15 @@ class manager {
         // Forum and course are taken from the post itself, never from the task data,
         // so participant names are masked against the post's real course.
         $post = $DB->get_record_sql(
-            "SELECT p.id, p.message, d.forum, d.course
+            "SELECT p.id, p.message, p.deleted, p.privatereplyto, d.forum, d.course
                FROM {forum_posts} p
                JOIN {forum_discussions} d ON d.id = p.discussion
               WHERE p.id = :postid",
             ['postid' => $postid]
         );
-        if ($post === false || (int) $post->forum !== $forumid) {
-            // Post was deleted in the meantime or does not belong to this forum; drop any pending cache row.
+        if ($post === false || (int) $post->forum !== $forumid || $post->deleted || $post->privatereplyto) {
+            // Post was deleted in the meantime, does not belong to this forum or must not be
+            // translated (private reply); drop any pending cache row.
             $DB->delete_records('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang]);
             return;
         }
@@ -285,6 +351,8 @@ class manager {
      * Posts of a forum that have no cache entry for a target language yet
      * (AK-010.2: existing translations are reused).
      *
+     * Deleted posts and private replies are skipped (see queue_post_translations()).
+     *
      * @param int    $forumid    Forum instance id.
      * @param string $targetlang Target language code.
      * @param int    $limit      Maximum number of post ids to return.
@@ -296,7 +364,7 @@ class manager {
                   FROM {forum_posts} p
                   JOIN {forum_discussions} d ON d.id = p.discussion
              LEFT JOIN {local_forumtranslation_cache} c ON c.postid = p.id AND c.targetlang = :targetlang
-                 WHERE d.forum = :forumid AND c.id IS NULL
+                 WHERE d.forum = :forumid AND c.id IS NULL AND p.deleted = 0 AND p.privatereplyto = 0
               ORDER BY p.id ASC";
         $records = $DB->get_records_sql($sql, ['targetlang' => $targetlang, 'forumid' => $forumid], 0, $limit);
         return array_keys($records);

@@ -40,5 +40,12 @@ function xmldb_local_forumtranslation_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026102200, 'local', 'forumtranslation');
     }
 
+    if ($oldversion < 2026102202) {
+        // Remove translations of already deleted posts and settings of deleted forums (GDPR).
+        local_forumtranslation_delete_orphaned_data();
+
+        upgrade_plugin_savepoint(true, 2026102202, 'local', 'forumtranslation');
+    }
+
     return true;
 }
