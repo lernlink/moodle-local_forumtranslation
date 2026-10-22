@@ -24,7 +24,7 @@
 
 import Templates from 'core/templates';
 import Ajax from 'core/ajax';
-import {getString} from 'core/str';
+import {getString, getStrings} from 'core/str';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
 import Poller from 'local_forumtranslation/translation_poller';
@@ -456,10 +456,10 @@ const onRetry = async(link, config, poller, langName) => {
  * @returns {Promise<void>}
  */
 const showInfoDialog = async(config) => {
-    const [title, body, confirm] = await Promise.all([
-        getString('dialogtitle', COMPONENT),
-        getString('dialogbody', COMPONENT),
-        getString('dialogconfirm', COMPONENT),
+    const [title, body, confirm] = await getStrings([
+        {key: 'dialogtitle', component: COMPONENT},
+        {key: 'dialogbody', component: COMPONENT},
+        {key: 'dialogconfirm', component: COMPONENT},
     ]);
 
     const modal = await ModalSaveCancel.create({title, body, removeOnClose: true});

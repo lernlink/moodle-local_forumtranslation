@@ -105,7 +105,6 @@ $string['tasktranslatebacklog'] = 'Bestehende Forenbeiträge übersetzen';
 // Errors.
 $string['errornoprovider'] = 'Im Moodle AI-Subsystem ist kein AI-Provider für Textgenerierung konfiguriert. Konfigurieren Sie einen Provider oder wechseln Sie zu DeepL.';
 $string['errornodeeplkey'] = 'Es ist kein DeepL API-Key konfiguriert.';
-$string['errorunsupportedlang'] = 'Die erkannte Quellsprache wird nicht unterstützt.';
 $string['errortokenlost'] = 'Die Übersetzungsantwort hat nicht alle Pseudonymisierungs-Platzhalter erhalten und wurde verworfen.';
 $string['errortranslation'] = 'Der Übersetzungsdienst hat eine unerwartete Antwort zurückgegeben.';
 $string['errorinvalidresponse'] = 'Der KI-Provider hat keine gültige Übersetzungsantwort zurückgegeben.';

@@ -105,7 +105,6 @@ $string['tasktranslatebacklog'] = 'Translate existing forum posts';
 // Errors.
 $string['errornoprovider'] = 'No AI provider for text generation is configured in the Moodle AI subsystem. Configure a provider or switch to DeepL.';
 $string['errornodeeplkey'] = 'No DeepL API key is configured.';
-$string['errorunsupportedlang'] = 'The detected source language is not supported.';
 $string['errortokenlost'] = 'The translation response did not preserve all pseudonymisation placeholders and was discarded.';
 $string['errortranslation'] = 'The translation service returned an unexpected response.';
 $string['errorinvalidresponse'] = 'The AI provider did not return a valid translation response.';

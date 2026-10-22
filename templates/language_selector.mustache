@@ -36,7 +36,8 @@
 }}
 <div class="local-forumtranslation-selector mb-3" data-region="local-forumtranslation-selector">
     <label for="{{selectid}}" class="me-2">{{#str}} targetlanguage, local_forumtranslation {{/str}}</label>
-    <select id="{{selectid}}" class="custom-select" data-action="local-forumtranslation-setlang">
+    {{! custom-select is Bootstrap 4 (Moodle 4.5), form-select Bootstrap 5 (Moodle 5.x). }}
+    <select id="{{selectid}}" class="custom-select form-select" data-action="local-forumtranslation-setlang">
         <option value="" {{#nolangselected}}selected{{/nolangselected}}>{{#str}} nolang, local_forumtranslation {{/str}}</option>
         {{#languages}}
             <option value="{{code}}" {{#selected}}selected{{/selected}}>{{name}}</option>
@@ -45,5 +46,5 @@
     {{#hint}}
         <div class="alert alert-info mt-2 mb-0" role="status" data-region="local-forumtranslation-hint">{{hint}}</div>
     {{/hint}}
-    <div aria-live="polite" class="visually-hidden" data-region="local-forumtranslation-status"></div>
+    <div aria-live="polite" class="sr-only visually-hidden" data-region="local-forumtranslation-status"></div>
 </div>

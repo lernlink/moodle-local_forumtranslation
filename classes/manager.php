@@ -176,17 +176,21 @@ class manager {
      * Queue backlog translation when a user picks a target language
      * (US-006c / US-010).
      *
-     * @param int    $forumid    Forum instance id.
-     * @param string $targetlang Chosen target language code.
+     * @param int    $forumid          Forum instance id.
+     * @param string $targetlang       Chosen target language code.
+     * @param bool   $checkforexisting Skip queueing if the same backlog task is already queued.
+     *                                 Several users switching to the same language need one task,
+     *                                 but a running backlog task must pass false to queue its
+     *                                 next batch, as Moodle also finds the running task itself.
      * @return void
      */
-    public static function queue_forum_backlog(int $forumid, string $targetlang): void {
+    public static function queue_forum_backlog(int $forumid, string $targetlang, bool $checkforexisting = true): void {
         if (!in_array($targetlang, self::get_allowed_languages(), true)) {
             return;
         }
         $task = new translate_forum_backlog();
         $task->set_custom_data(['forumid' => $forumid, 'targetlang' => $targetlang]);
-        \core\task\manager::queue_adhoc_task($task);
+        \core\task\manager::queue_adhoc_task($task, $checkforexisting);
     }
 
     /**
@@ -212,7 +216,10 @@ class manager {
 
         $task = new translate_post();
         $task->set_custom_data(['postid' => $postid, 'forumid' => $forumid, 'targetlang' => $targetlang]);
-        \core\task\manager::queue_adhoc_task($task);
+        $task->set_next_run_time(time());
+        // A failed task may still be waiting for Moodle's automatic retry with a long
+        // back-off: run that one now instead of queueing a duplicate.
+        \core\task\manager::reschedule_or_queue_adhoc_task($task);
         return true;
     }
 
@@ -303,11 +310,14 @@ class manager {
      *
      * Pipeline: load -> mask -> translate -> unmask -> store.
      *
+     * The backend is called in the forum context and for the post author.
+     *
      * @param int    $postid     Forum post id.
      * @param int    $forumid    Forum instance id.
      * @param string $targetlang Target language code.
      * @return void
-     * @throws \moodle_exception Re-thrown on backend failure to trigger Moodle's ad-hoc retry.
+     * @throws \local_forumtranslation\translator\config_exception On configuration errors (the caller must not retry).
+     * @throws \moodle_exception Re-thrown on other backend failures to trigger Moodle's ad-hoc retry.
      */
     public static function process_translation(int $postid, int $forumid, string $targetlang): void {
         global $DB;
@@ -327,7 +337,8 @@ class manager {
             $participantlangs = self::get_private_reply_languages((int) $post->userid, (int) $post->privatereplyto, $forumid);
             $translatable = in_array($targetlang, $participantlangs, true);
         }
-        if (!$translatable) {
+        $cm = $translatable ? get_coursemodule_from_instance('forum', $forumid, (int) $post->course, false, IGNORE_MISSING) : false;
+        if (!$cm) {
             // Post was deleted in the meantime, does not belong to this forum or is a private
             // reply whose participants do not read this language; drop any pending cache row.
             $DB->delete_records('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang]);
@@ -343,9 +354,14 @@ class manager {
         $translator = factory::create();
 
         try {
-            $result = $translator->translate($masked->text, $targetlang);
+            $result = $translator->translate(
+                $masked->text,
+                $targetlang,
+                \context_module::instance($cm->id),
+                (int) $post->userid
+            );
         } catch (\Throwable $e) {
-            // Transient/backend error: record failure and let Moodle retry (AK-007.7).
+            // Record the failure; the task decides whether Moodle retries (AK-007.7).
             self::set_cache_status($postid, $targetlang, self::STATUS_FAILED, [
                 'failcount' => self::next_failcount($postid, $targetlang),
             ]);
@@ -365,7 +381,7 @@ class manager {
             self::set_cache_status($postid, $targetlang, self::STATUS_FAILED, [
                 'failcount' => self::next_failcount($postid, $targetlang),
             ]);
-            debugging('local_forumtranslation: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            self::log("post {$postid} -> {$targetlang} discarded: " . $e->getMessage());
             return;
         }
 
@@ -376,14 +392,21 @@ class manager {
         ]);
 
         if (get_config('local_forumtranslation', 'enablelogging')) {
-            debugging(sprintf(
-                'local_forumtranslation: cached post %d %s->%s via %s',
-                $postid,
-                $result->sourcelang,
-                $targetlang,
-                $translator->get_name()
-            ), DEBUG_DEVELOPER);
+            self::log("post {$postid} {$result->sourcelang} -> {$targetlang} translated via {$translator->get_name()}");
         }
+    }
+
+    /**
+     * Write a line to the output of the running task (task log), AK-017.3.
+     *
+     * Translations only run in ad-hoc tasks, so the messages end up in the
+     * task logs (Site administration > Server > Tasks > Task logs).
+     *
+     * @param string $message Message without personal data.
+     * @return void
+     */
+    public static function log(string $message): void {
+        mtrace('local_forumtranslation: ' . $message);
     }
 
     /**

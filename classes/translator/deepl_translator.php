@@ -35,12 +35,12 @@ class deepl_translator implements translator_interface {
     const ENDPOINT_FREE = 'https://api-free.deepl.com/v2/translate';
 
     #[\Override]
-    public function translate(string $html, string $targetlang): translation_result {
+    public function translate(string $html, string $targetlang, \context $context, int $userid): translation_result {
         global $CFG;
 
         $apikey = get_config('local_forumtranslation', 'deeplapikey');
         if (empty($apikey)) {
-            throw new \moodle_exception('errornodeeplkey', 'local_forumtranslation');
+            throw new config_exception('errornodeeplkey', 'local_forumtranslation');
         }
 
         require_once($CFG->libdir . '/filelib.php');
@@ -74,14 +74,6 @@ class deepl_translator implements translator_interface {
         $translation = $data['translations'][0];
         $sourcelang = strtolower((string) ($translation['detected_source_language'] ?? ''));
         $text = (string) ($translation['text'] ?? '');
-
-        if (get_config('local_forumtranslation', 'enablelogging')) {
-            debugging(
-                'local_forumtranslation DeepL: translated to ' . $targetlang
-                    . ' (detected source ' . $sourcelang . ')',
-                DEBUG_DEVELOPER
-            );
-        }
 
         return new translation_result($text, $sourcelang);
     }
@@ -124,17 +116,21 @@ class deepl_translator implements translator_interface {
     /**
      * Map a non-200 DeepL HTTP status to a specific exception (AK-013.4).
      *
+     * Authentication errors and an exhausted quota are configuration errors
+     * that a retry cannot fix; all other statuses may be transient.
+     *
      * @param int $httpcode The HTTP status code returned by DeepL.
      * @return void
-     * @throws \moodle_exception Always.
+     * @throws config_exception For 401, 403 and 456.
+     * @throws \moodle_exception For all other statuses.
      */
     private static function handle_http_error(int $httpcode): void {
         switch ($httpcode) {
             case 401:
             case 403:
-                throw new \moodle_exception('errordeeplauth', 'local_forumtranslation');
+                throw new config_exception('errordeeplauth', 'local_forumtranslation');
             case 456:
-                throw new \moodle_exception('errordeeplquota', 'local_forumtranslation');
+                throw new config_exception('errordeeplquota', 'local_forumtranslation');
             default:
                 throw new \moodle_exception('errordeeplhttp', 'local_forumtranslation', '', $httpcode);
         }

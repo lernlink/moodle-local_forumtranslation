@@ -28,6 +28,15 @@ if ($hassiteconfig) {
     $settings = new admin_settingpage('local_forumtranslation', get_string('pluginname', 'local_forumtranslation'));
     $ADMIN->add('localplugins', $settings);
 
+    // Hidden page behind the purge link below; admin_externalpage_setup() needs an external page.
+    $ADMIN->add('localplugins', new admin_externalpage(
+        'local_forumtranslation_purgecache',
+        get_string('purgecache', 'local_forumtranslation'),
+        new moodle_url('/local/forumtranslation/purgecache.php'),
+        'moodle/site:config',
+        true
+    ));
+
     // US-017 / AK-017.1: privacy notice about external services.
     $settings->add(new admin_setting_heading(
         'local_forumtranslation/privacynotice',

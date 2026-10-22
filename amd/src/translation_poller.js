@@ -24,10 +24,13 @@
 import Ajax from 'core/ajax';
 
 /** @var {Number[]} Backoff delays in milliseconds. */
-const BACKOFF = [2000, 4000, 8000];
+const BACKOFF = [2000, 4000, 8000, 15000];
 
-/** @var {Number} Stop polling after this many milliseconds. */
-const MAX_DURATION = 60000;
+/**
+ * @var {Number} Stop polling after this many milliseconds. Translations run in
+ * ad-hoc tasks, which on many sites only start with the next cron run.
+ */
+const MAX_DURATION = 300000;
 
 /**
  * Poller for pending post translations.
@@ -44,6 +47,7 @@ export default class Poller {
         this.timer = null;
         this.attempt = 0;
         this.startedAt = 0;
+        this.generation = 0;
     }
 
     /**
@@ -87,11 +91,16 @@ export default class Poller {
             return;
         }
         const postids = Array.from(this.pending);
+        const generation = this.generation;
         try {
             const results = await Ajax.call([{
                 methodname: 'local_forumtranslation_get_translations',
                 args: {cmid: this.cmid, postids: postids},
             }])[0];
+            if (generation !== this.generation) {
+                // Stopped while the request was running (e.g. language changed): drop stale results.
+                return;
+            }
             results.forEach((item) => {
                 this.onUpdate(item);
                 if (item.status !== 0) {
@@ -102,6 +111,10 @@ export default class Poller {
             // Transient error: keep the posts pending and retry on the next tick.
             window.console.debug('local_forumtranslation poller error', e);
         }
+        if (generation !== this.generation || this.timer) {
+            // Stopped or restarted meanwhile: the new run schedules itself.
+            return;
+        }
         this.attempt++;
         if (this.pending.size) {
             this.schedule();
@@ -109,7 +122,7 @@ export default class Poller {
     }
 
     /**
-     * Stop all polling.
+     * Stop all polling and reset the backoff, so a later start() begins afresh.
      */
     stop() {
         if (this.timer) {
@@ -117,5 +130,8 @@ export default class Poller {
         }
         this.timer = null;
         this.pending.clear();
+        this.attempt = 0;
+        this.startedAt = 0;
+        this.generation++;
     }
 }

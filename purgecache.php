@@ -25,7 +25,7 @@
 require(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
-admin_externalpage_setup('local_forumtranslation');
+admin_externalpage_setup('local_forumtranslation_purgecache');
 
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 

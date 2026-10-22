@@ -30,17 +30,31 @@ namespace local_forumtranslation\translator;
  */
 class coreai_translator implements translator_interface {
 
+    /**
+     * Translate via the generate_text action of the Moodle AI subsystem.
+     *
+     * The action runs in the forum context and for the post author, not for
+     * the cron user: AI usage logs and reports then show the right course,
+     * and per-user rate limits of the provider are not exhausted by a single
+     * account for the whole site.
+     *
+     * @param string   $html       The original post content (HTML).
+     * @param string   $targetlang Target language code.
+     * @param \context $context    Forum module context.
+     * @param int      $userid     Post author.
+     * @return translation_result Result with translated text and detected source language.
+     * @throws config_exception If no AI provider supports generate_text.
+     * @throws \moodle_exception If the provider fails or returns an invalid response.
+     */
     #[\Override]
-    public function translate(string $html, string $targetlang): translation_result {
-        global $USER;
-
+    public function translate(string $html, string $targetlang, \context $context, int $userid): translation_result {
         if (!$this->is_available()) {
-            throw new \moodle_exception('errornoprovider', 'local_forumtranslation');
+            throw new config_exception('errornoprovider', 'local_forumtranslation');
         }
 
         $action = new \core_ai\aiactions\generate_text(
-            contextid: \context_system::instance()->id,
-            userid: (int) $USER->id,
+            contextid: $context->id,
+            userid: $userid,
             prompttext: self::build_prompt($html, $targetlang),
         );
 
@@ -57,17 +71,7 @@ class coreai_translator implements translator_interface {
         }
 
         $data = $response->get_response_data();
-        $parsed = self::parse_response((string) ($data['generatedcontent'] ?? ''));
-
-        if (get_config('local_forumtranslation', 'enablelogging')) {
-            debugging(
-                'local_forumtranslation core_ai: translated to ' . $targetlang
-                    . ' (detected source ' . $parsed->sourcelang . ')',
-                DEBUG_DEVELOPER
-            );
-        }
-
-        return $parsed;
+        return self::parse_response((string) ($data['generatedcontent'] ?? ''));
     }
 
     #[\Override]
@@ -93,8 +97,9 @@ class coreai_translator implements translator_interface {
             . 'Detect the source language of the HTML content below and translate it into the language '
             . 'with ISO 639-1 code "' . $targetlang . '". '
             . 'Preserve all HTML tags and attributes exactly. '
-            . 'Never translate, alter or remove placeholder tokens of the form {{PII_1}}, {{PII_2}} etc.; '
-            . 'keep them verbatim. '
+            . 'Never translate, alter or remove placeholder tokens of the form {{PII_<type>_<hash>}} '
+            . '(for example {{PII_email_9a6031918844c040b59ab343a88341ff}}) or the <span translate="no"> '
+            . 'elements around them; keep them verbatim. '
             . 'Respond with a single minified JSON object and nothing else, in the exact form '
             . '{"lang":"<ISO 639-1 source language code>","text":"<translated HTML>"}. '
             . "Content:\n" . $html;

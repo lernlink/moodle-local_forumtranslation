@@ -22,7 +22,9 @@ namespace local_forumtranslation\task;
  *
  * Custom data: forumid, targetlang.
  * Processes at most the configured batch size per run and re-queues
- * itself while untranslated posts remain (AK-010.3).
+ * itself while untranslated posts remain (AK-010.3). A configuration
+ * error stops the batch without a retry: every further request would
+ * fail the same way.
  *
  * @package    local_forumtranslation
  * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
@@ -50,14 +52,19 @@ class translate_forum_backlog extends \core\task\adhoc_task {
         }
 
         $postids = \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, $batchsize);
-        foreach ($postids as $postid) {
-            \local_forumtranslation\manager::process_translation($postid, $forumid, $targetlang);
+        try {
+            foreach ($postids as $postid) {
+                \local_forumtranslation\manager::process_translation($postid, $forumid, $targetlang);
+            }
+        } catch (\local_forumtranslation\translator\config_exception $e) {
+            \local_forumtranslation\manager::log('backlog stopped, configuration error: ' . $e->getMessage());
+            return;
         }
 
         // Re-queue while untranslated posts remain (AK-010.3).
         if (count($postids) >= $batchsize
                 && \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, 1)) {
-            \local_forumtranslation\manager::queue_forum_backlog($forumid, $targetlang);
+            \local_forumtranslation\manager::queue_forum_backlog($forumid, $targetlang, false);
         }
     }
 }

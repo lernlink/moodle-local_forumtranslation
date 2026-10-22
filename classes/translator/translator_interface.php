@@ -31,12 +31,15 @@ interface translator_interface {
      * The source language is auto-detected by the backend (US-009).
      * HTML formatting must be preserved.
      *
-     * @param string $html       The original post content (HTML).
-     * @param string $targetlang Target language code (de, en, es, it, fr).
+     * @param string   $html       The original post content (HTML).
+     * @param string   $targetlang Target language code (de, en, es, it, fr).
+     * @param \context $context    Forum module context the post belongs to.
+     * @param int      $userid     User the request is made for (the post author).
      * @return translation_result Result with translated text and detected source language.
-     * @throws \moodle_exception On API or configuration errors.
+     * @throws config_exception On configuration errors that a retry cannot fix.
+     * @throws \moodle_exception On other API errors (may succeed on retry).
      */
-    public function translate(string $html, string $targetlang): translation_result;
+    public function translate(string $html, string $targetlang, \context $context, int $userid): translation_result;
 
     /**
      * Whether the backend is configured and usable (AK-012.3, AK-013.2).

@@ -21,7 +21,10 @@ namespace local_forumtranslation\task;
  *
  * Custom data: postid, forumid, targetlang.
  * Pipeline: mask (anonymizer) -> translate (backend) -> unmask -> cache.
- * Retries up to 3 times via Moodle's standard ad-hoc retry (AK-007.8).
+ * Transient backend errors are retried via Moodle's standard ad-hoc retry
+ * (AK-007.8). Configuration errors (missing or invalid credentials,
+ * exhausted quota, no AI provider) are not retried: the translation stays
+ * failed until a user retries it manually.
  *
  * @package    local_forumtranslation
  * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
@@ -43,10 +46,14 @@ class translate_post extends \core\task\adhoc_task {
             return;
         }
 
-        \local_forumtranslation\manager::process_translation(
-            (int) $data->postid,
-            $forumid,
-            (string) $data->targetlang
-        );
+        try {
+            \local_forumtranslation\manager::process_translation(
+                (int) $data->postid,
+                $forumid,
+                (string) $data->targetlang
+            );
+        } catch (\local_forumtranslation\translator\config_exception $e) {
+            \local_forumtranslation\manager::log('not retried, configuration error: ' . $e->getMessage());
+        }
     }
 }

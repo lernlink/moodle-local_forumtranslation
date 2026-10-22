@@ -37,7 +37,7 @@ class fake_translator implements translator_interface {
     /** @var \Throwable|null Exception to throw instead of translating. */
     private ?\Throwable $exception;
 
-    /** @var array<int, array{html: string, targetlang: string}> Recorded calls. */
+    /** @var array<int, array{html: string, targetlang: string, contextid: int, userid: int}> Recorded calls. */
     public array $calls = [];
 
     /**
@@ -52,8 +52,8 @@ class fake_translator implements translator_interface {
     }
 
     #[\Override]
-    public function translate(string $html, string $targetlang): translation_result {
-        $this->calls[] = ['html' => $html, 'targetlang' => $targetlang];
+    public function translate(string $html, string $targetlang, \context $context, int $userid): translation_result {
+        $this->calls[] = ['html' => $html, 'targetlang' => $targetlang, 'contextid' => $context->id, 'userid' => $userid];
         if ($this->exception !== null) {
             throw $this->exception;
         }

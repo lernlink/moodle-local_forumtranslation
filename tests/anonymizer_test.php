@@ -127,6 +127,59 @@ final class anonymizer_test extends \advanced_testcase {
         $this->anonymizer->unmask($mangled, $masked);
     }
 
+    public function test_dates_times_and_markup_are_not_masked(): void {
+        $html = '<p>Abgabe bis 01.02.2026 um 10:30:45, Version 2026-01-02 '
+            . '<span style="color:#012345">farbig</span></p>';
+        $masked = $this->anonymizer->mask($html, SITEID);
+
+        $this->assertSame([], $masked->map);
+        $this->assertSame($html, $masked->text);
+    }
+
+    public function test_invalid_iban_checksum_is_not_masked(): void {
+        set_config('anonymisecategories', 'iban', 'local_forumtranslation');
+        $masked = $this->anonymizer->mask('<p>DE00 3704 0044 0532 0130 00 und DE89 3704 0044 0532 0130 00</p>', SITEID);
+        $this->assertSame(['DE89 3704 0044 0532 0130 00'], array_values($masked->map));
+    }
+
+    public function test_tokens_in_text_are_wrapped_for_backends(): void {
+        $masked = $this->anonymizer->mask('<p>max@example.de</p>', SITEID);
+        $this->assertMatchesRegularExpression('~<span translate="no">\{\{PII_email_[0-9a-f]{32}\}\}</span>~', $masked->text);
+    }
+
+    public function test_mailto_link_is_masked_and_restored(): void {
+        $html = '<p><a href="mailto:max@example.de">Schreib mir</a> &amp; ruf an</p>';
+        $masked = $this->anonymizer->mask($html, SITEID);
+
+        $this->assertStringNotContainsString('max@example.de', $masked->text);
+        $this->assertSame($html, $this->anonymizer->unmask($masked->text, $masked));
+    }
+
+    public function test_unmask_accepts_tokens_without_their_wrapper(): void {
+        $masked = $this->anonymizer->mask('<p>max@example.de</p>', SITEID);
+        // Simulate a backend that dropped the span but kept the token itself.
+        $translated = preg_replace('~</?span[^>]*>~', '', $masked->text);
+
+        $this->assertSame('<p>max@example.de</p>', $this->anonymizer->unmask($translated, $masked));
+    }
+
+    public function test_longer_participant_names_and_last_names_are_masked(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_and_enrol($course, 'student', ['firstname' => 'Max', 'lastname' => 'Muster']);
+        $this->getDataGenerator()->create_and_enrol($course, 'student', ['firstname' => 'Max', 'lastname' => 'Mustermann']);
+        $html = '<p>Max Mustermann und Max Muster fragen, Frau Muster antwortet.</p>';
+
+        $masked = $this->anonymizer->mask($html, $course->id);
+
+        // The longer name is masked as a whole, not cut by the shorter one.
+        $this->assertContains('Max Mustermann', $masked->map);
+        $this->assertContains('Max Muster', $masked->map);
+        // A last name alone is masked too.
+        $this->assertContains('Muster', $masked->map);
+        $this->assertStringNotContainsString('Muster', strip_tags($masked->text));
+        $this->assertSame($html, $this->anonymizer->unmask($masked->text, $masked));
+    }
+
     public function test_unmask_without_tokens_returns_input(): void {
         $masked = $this->anonymizer->mask('<p>Nothing personal here.</p>', SITEID);
         $this->assertSame([], $masked->map);
