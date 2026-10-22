@@ -19,6 +19,8 @@ namespace local_forumtranslation\external;
 use core_external\external_api;
 use local_forumtranslation\manager;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\get_translations::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\local\post_access::class)]
 /**
  * Tests for the get_translations web service: output cleaning and post access.
  *
@@ -28,8 +30,6 @@ use local_forumtranslation\manager;
  * @covers     \local_forumtranslation\external\get_translations
  * @covers     \local_forumtranslation\local\post_access
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\get_translations::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\local\post_access::class)]
 final class get_translations_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;

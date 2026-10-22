@@ -25,6 +25,8 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_translator.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\task\translate_post::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\task\translate_forum_backlog::class)]
 /**
  * Tests for the translation ad-hoc tasks: retry policy and backlog batching.
  *
@@ -34,8 +36,6 @@ require_once(__DIR__ . '/../fixtures/fake_translator.php');
  * @covers     \local_forumtranslation\task\translate_post
  * @covers     \local_forumtranslation\task\translate_forum_backlog
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\task\translate_post::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\task\translate_forum_backlog::class)]
 final class translate_tasks_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;

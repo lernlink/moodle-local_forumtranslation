@@ -20,6 +20,7 @@ use core_external\external_api;
 use local_forumtranslation\manager;
 use local_forumtranslation\task\translate_post;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\retry_translation::class)]
 /**
  * Tests for the retry_translation web service: only visible posts of the forum can be retried.
  *
@@ -28,7 +29,6 @@ use local_forumtranslation\task\translate_post;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\external\retry_translation
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\retry_translation::class)]
 final class retry_translation_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;

@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/adminlib.php');
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  * Tests for the admin tree entries of the plugin.
  *
@@ -29,7 +30,6 @@ require_once($CFG->libdir . '/adminlib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class settings_test extends \advanced_testcase {
     public function test_purge_cache_page_is_a_restricted_external_page(): void {
         $this->resetAfterTest();

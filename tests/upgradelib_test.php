@@ -21,6 +21,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/local/forumtranslation/db/upgradelib.php');
 
+#[\PHPUnit\Framework\Attributes\CoversFunction('local_forumtranslation_rename_openai_service')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('local_forumtranslation_delete_orphaned_data')]
 /**
  * Unit tests for the upgrade helper functions.
  *
@@ -30,8 +32,6 @@ require_once($CFG->dirroot . '/local/forumtranslation/db/upgradelib.php');
  * @covers     ::local_forumtranslation_rename_openai_service
  * @covers     ::local_forumtranslation_delete_orphaned_data
  */
-#[\PHPUnit\Framework\Attributes\CoversFunction('local_forumtranslation_rename_openai_service')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('local_forumtranslation_delete_orphaned_data')]
 final class upgradelib_test extends \advanced_testcase {
     /**
      * Insert a cache row for the given service identifier.

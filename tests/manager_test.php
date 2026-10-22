@@ -24,6 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/fixtures/fake_translator.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\manager::class)]
 /**
  * Unit tests for the central manager business logic.
  *
@@ -32,7 +33,6 @@ require_once(__DIR__ . '/fixtures/fake_translator.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\manager
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\manager::class)]
 final class manager_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;

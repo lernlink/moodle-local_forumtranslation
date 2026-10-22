@@ -16,6 +16,7 @@
 
 namespace local_forumtranslation\translator;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\translator\factory::class)]
 /**
  * Unit tests for the translator backend factory (US-001).
  *
@@ -24,7 +25,6 @@ namespace local_forumtranslation\translator;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\translator\factory
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\translator\factory::class)]
 final class factory_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();

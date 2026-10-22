@@ -21,6 +21,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/filelib.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\translator\deepl_translator::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\translator\coreai_translator::class)]
 /**
  * Tests for the translation backends: request, response handling and
  * which errors count as configuration errors (no automatic retry).
@@ -31,8 +33,6 @@ require_once($CFG->libdir . '/filelib.php');
  * @covers     \local_forumtranslation\translator\deepl_translator
  * @covers     \local_forumtranslation\translator\coreai_translator
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\translator\deepl_translator::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\translator\coreai_translator::class)]
 final class translators_test extends \advanced_testcase {
     public function test_deepl_without_api_key_is_a_configuration_error(): void {
         $this->resetAfterTest();
