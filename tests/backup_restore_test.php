@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation;
 
@@ -31,7 +31,6 @@ require_once($CFG->dirroot . '/course/lib.php');
  * @covers     \restore_local_forumtranslation_plugin
  */
 final class backup_restore_test extends \advanced_testcase {
-
     /**
      * Duplicating an enabled forum carries the translation flag to the copy.
      *

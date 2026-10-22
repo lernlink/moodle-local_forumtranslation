@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Library callbacks for local_forumtranslation.
@@ -24,8 +24,6 @@
  * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Extend the course module form with the automatic translation section.
@@ -46,10 +44,16 @@ function local_forumtranslation_coursemodule_standard_elements($formwrapper, $mf
         return;
     }
 
-    $mform->addElement('header', 'local_forumtranslation_header',
-        get_string('formsection', 'local_forumtranslation'));
-    $mform->addElement('advcheckbox', 'local_forumtranslation_enabled',
-        get_string('formenable', 'local_forumtranslation'));
+    $mform->addElement(
+        'header',
+        'local_forumtranslation_header',
+        get_string('formsection', 'local_forumtranslation')
+    );
+    $mform->addElement(
+        'advcheckbox',
+        'local_forumtranslation_enabled',
+        get_string('formenable', 'local_forumtranslation')
+    );
     $mform->addHelpButton('local_forumtranslation_enabled', 'formenable', 'local_forumtranslation');
 
     // AK-005.3: default mirrors the global plugin setting for new forums.

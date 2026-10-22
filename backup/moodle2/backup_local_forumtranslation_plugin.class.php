@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Backup support for the per-forum translation setting (US-005).
@@ -22,8 +22,6 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Attaches the per-forum enabled flag to the forum activity backup.
  *
@@ -31,7 +29,6 @@ defined('MOODLE_INTERNAL') || die();
  * on demand after restore (AK-017.4).
  */
 class backup_local_forumtranslation_plugin extends backup_local_plugin {
-
     /**
      * Define the plugin structure attached to a forum module backup.
      *

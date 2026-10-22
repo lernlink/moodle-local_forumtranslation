@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation;
 
@@ -31,7 +31,6 @@ require_once($CFG->dirroot . '/local/forumtranslation/db/upgradelib.php');
  * @covers     ::local_forumtranslation_delete_orphaned_data
  */
 final class upgradelib_test extends \advanced_testcase {
-
     /**
      * Insert a cache row for the given service identifier.
      *

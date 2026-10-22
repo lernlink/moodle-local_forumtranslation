@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation\task;
 
@@ -31,7 +31,6 @@ namespace local_forumtranslation\task;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class translate_forum_backlog extends \core\task\adhoc_task {
-
     /**
      * Process one batch of untranslated posts.
      *
@@ -62,8 +61,8 @@ class translate_forum_backlog extends \core\task\adhoc_task {
         }
 
         // Re-queue while untranslated posts remain (AK-010.3).
-        if (count($postids) >= $batchsize
-                && \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, 1)) {
+        $batchwasfull = count($postids) >= $batchsize;
+        if ($batchwasfull && \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, 1)) {
             \local_forumtranslation\manager::queue_forum_backlog($forumid, $targetlang, false);
         }
     }

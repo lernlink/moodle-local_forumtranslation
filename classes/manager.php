@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation;
 
@@ -31,7 +31,6 @@ use local_forumtranslation\translator\factory;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class manager {
-
     /** @var int Cache entry is queued and waiting for the task. */
     const STATUS_PENDING = 0;
 
@@ -204,8 +203,10 @@ class manager {
      */
     public static function retry_translation(int $postid, int $forumid, string $targetlang): bool {
         global $DB;
-        $record = $DB->get_record('local_forumtranslation_cache',
-            ['postid' => $postid, 'targetlang' => $targetlang]);
+        $record = $DB->get_record(
+            'local_forumtranslation_cache',
+            ['postid' => $postid, 'targetlang' => $targetlang]
+        );
         if ($record === false || (int) $record->status !== self::STATUS_FAILED) {
             return false;
         }
@@ -589,8 +590,11 @@ class manager {
      */
     private static function next_failcount(int $postid, string $targetlang): int {
         global $DB;
-        $current = $DB->get_field('local_forumtranslation_cache', 'failcount',
-            ['postid' => $postid, 'targetlang' => $targetlang]);
+        $current = $DB->get_field(
+            'local_forumtranslation_cache',
+            'failcount',
+            ['postid' => $postid, 'targetlang' => $targetlang]
+        );
         return ((int) $current) + 1;
     }
 }

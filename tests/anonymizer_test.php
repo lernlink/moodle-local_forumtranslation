@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation\anonymizer;
 
@@ -25,7 +25,6 @@ namespace local_forumtranslation\anonymizer;
  * @covers     \local_forumtranslation\anonymizer\anonymizer
  */
 final class anonymizer_test extends \advanced_testcase {
-
     /** @var anonymizer The anonymizer under test. */
     private anonymizer $anonymizer;
 
@@ -75,8 +74,8 @@ final class anonymizer_test extends \advanced_testcase {
         $masked = $this->anonymizer->mask($html, SITEID);
 
         // Every raw value must be gone from the masked text.
-        foreach (['max@example.de', 'DE89 3704 0044 0532 0130 00', '+49 30 1234567',
-                '192.168.0.10', 'https://example.com/x'] as $needle) {
+        $needles = ['max@example.de', 'DE89 3704 0044 0532 0130 00', '+49 30 1234567', '192.168.0.10', 'https://example.com/x'];
+        foreach ($needles as $needle) {
             $this->assertStringNotContainsString($needle, $masked->text);
         }
 

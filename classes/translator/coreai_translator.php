@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation\translator;
 
@@ -29,7 +29,6 @@ namespace local_forumtranslation\translator;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class coreai_translator implements translator_interface {
-
     /**
      * Translate via the generate_text action of the Moodle AI subsystem.
      *
@@ -114,8 +113,8 @@ class coreai_translator implements translator_interface {
      */
     private static function parse_response(string $content): translation_result {
         $content = trim($content);
-        // Strip Markdown code fences the model may add around the JSON.
-        $content = preg_replace('/^```(?:json)?\s*|\s*```$/m', '', $content);
+        // Strip Markdown code fences (three backticks, \x60) the model may add around the JSON.
+        $content = preg_replace('/^\x60{3}(?:json)?\s*|\s*\x60{3}$/m', '', $content);
         $content = trim($content);
 
         $decoded = json_decode($content, true);

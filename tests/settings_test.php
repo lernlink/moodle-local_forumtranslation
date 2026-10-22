@@ -8,11 +8,11 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_forumtranslation;
 
@@ -30,7 +30,6 @@ require_once($CFG->libdir . '/adminlib.php');
  * @coversNothing
  */
 final class settings_test extends \advanced_testcase {
-
     public function test_purge_cache_page_is_a_restricted_external_page(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
