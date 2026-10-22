@@ -214,9 +214,17 @@ class manager {
     public static function process_translation(int $postid, int $forumid, string $targetlang): void {
         global $DB;
 
-        $post = $DB->get_record('forum_posts', ['id' => $postid], 'id, message');
-        if ($post === false) {
-            // Post was deleted in the meantime; drop any pending cache row.
+        // Forum and course are taken from the post itself, never from the task data,
+        // so participant names are masked against the post's real course.
+        $post = $DB->get_record_sql(
+            "SELECT p.id, p.message, d.forum, d.course
+               FROM {forum_posts} p
+               JOIN {forum_discussions} d ON d.id = p.discussion
+              WHERE p.id = :postid",
+            ['postid' => $postid]
+        );
+        if ($post === false || (int) $post->forum !== $forumid) {
+            // Post was deleted in the meantime or does not belong to this forum; drop any pending cache row.
             $DB->delete_records('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang]);
             return;
         }
@@ -224,7 +232,7 @@ class manager {
         $anonymise = anonymizer::is_enabled();
         $anonymizer = new anonymizer();
         $masked = $anonymise
-            ? $anonymizer->mask($post->message, self::get_forum_courseid($forumid))
+            ? $anonymizer->mask($post->message, (int) $post->course)
             : new masked_content($post->message, []);
 
         $translator = factory::create();
@@ -441,16 +449,5 @@ class manager {
         $current = $DB->get_field('local_forumtranslation_cache', 'failcount',
             ['postid' => $postid, 'targetlang' => $targetlang]);
         return ((int) $current) + 1;
-    }
-
-    /**
-     * Resolve the course id a forum belongs to.
-     *
-     * @param int $forumid Forum instance id.
-     * @return int Course id, 0 if the forum no longer exists.
-     */
-    private static function get_forum_courseid(int $forumid): int {
-        global $DB;
-        return (int) $DB->get_field('forum', 'course', ['id' => $forumid]);
     }
 }

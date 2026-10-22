@@ -21,7 +21,9 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_forumtranslation\local\post_access;
 use local_forumtranslation\manager;
+use mod_forum\local\entities\post as post_entity;
 
 /**
  * Batch fetch cached translations for forum posts (US-008, AK-016.2).
@@ -50,6 +52,11 @@ class get_translations extends external_api {
      * Return cached translations in the user target language for the
      * given posts, including pending/failed status per post.
      *
+     * Only posts of this forum that the user may see are returned, and
+     * every translation is cleaned with format_text() before it leaves
+     * the server: it is produced by an external service and must never
+     * be trusted as HTML.
+     *
      * @param int   $cmid    Course module id.
      * @param array $postids Post ids visible on the current page.
      * @return array List of translation states per post.
@@ -75,7 +82,12 @@ class get_translations extends external_api {
             return [];
         }
 
-        [$insql, $params] = $DB->get_in_or_equal($postids, SQL_PARAMS_NAMED);
+        $posts = post_access::get_visible_posts((int) $cm->instance, $postids, $USER);
+        if (empty($posts)) {
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($posts), SQL_PARAMS_NAMED);
         $params['targetlang'] = $targetlang;
         $rows = $DB->get_records_select(
             'local_forumtranslation_cache',
@@ -87,15 +99,41 @@ class get_translations extends external_api {
 
         $result = [];
         foreach ($rows as $row) {
+            $postid = (int) $row->postid;
+            $translation = (string) ($row->translation ?? '');
             $result[] = [
-                'postid' => (int) $row->postid,
+                'postid' => $postid,
                 'status' => (int) $row->status,
                 'sourcelang' => $row->sourcelang ?? '',
                 'targetlang' => $row->targetlang,
-                'translation' => $row->translation ?? '',
+                'translation' => $translation === '' ? '' : self::format_translation($translation, $posts[$postid], $context),
             ];
         }
         return $result;
+    }
+
+    /**
+     * Prepare a cached translation for output, like mod_forum does for the original post.
+     *
+     * Rewrites @@PLUGINFILE@@ links to the post's files and cleans the HTML.
+     * The translation is never treated as trusted text, even if the original
+     * post was, because it was produced by an external service.
+     *
+     * @param string         $translation Cached translation.
+     * @param post_entity    $post        The original post.
+     * @param \context       $context     Forum module context.
+     * @return string Safe HTML.
+     */
+    private static function format_translation(string $translation, post_entity $post, \context $context): string {
+        $text = file_rewrite_pluginfile_urls(
+            $translation,
+            'pluginfile.php',
+            $context->id,
+            'mod_forum',
+            'post',
+            $post->get_id()
+        );
+        return format_text($text, $post->get_message_format(), ['context' => $context]);
     }
 
     /**
@@ -110,7 +148,7 @@ class get_translations extends external_api {
                 'status' => new external_value(PARAM_INT, '0 pending, 1 done, 2 failed, 3 not needed'),
                 'sourcelang' => new external_value(PARAM_ALPHA, 'Detected source language', VALUE_OPTIONAL),
                 'targetlang' => new external_value(PARAM_ALPHA, 'Target language'),
-                'translation' => new external_value(PARAM_RAW, 'Translated HTML', VALUE_OPTIONAL),
+                'translation' => new external_value(PARAM_RAW, 'Translated HTML, cleaned with format_text()', VALUE_OPTIONAL),
             ])
         );
     }

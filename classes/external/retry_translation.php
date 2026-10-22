@@ -20,6 +20,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_forumtranslation\local\post_access;
 use local_forumtranslation\manager;
 
 /**
@@ -46,6 +47,9 @@ class retry_translation extends external_api {
     /**
      * Reset the failed cache entry and queue a new translation task.
      *
+     * The post must belong to this forum and be visible to the user,
+     * otherwise nothing is queued (no paid API calls for foreign posts).
+     *
      * @param int $cmid   Course module id.
      * @param int $postid Forum post id.
      * @return array Operation status.
@@ -68,6 +72,10 @@ class retry_translation extends external_api {
 
         $targetlang = get_user_preferences(manager::PREF_TARGETLANG, '', $USER->id);
         if ($targetlang === '') {
+            return ['success' => false];
+        }
+
+        if (empty(post_access::get_visible_posts((int) $cm->instance, [$postid], $USER))) {
             return ['success' => false];
         }
 

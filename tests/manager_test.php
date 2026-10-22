@@ -218,6 +218,19 @@ final class manager_test extends \advanced_testcase {
         $this->assertCount(1, $fake->calls);
     }
 
+    public function test_process_translation_ignores_post_of_other_forum(): void {
+        global $DB;
+        $postid = $this->create_post('Guten Morgen');
+        $otherforum = $this->getDataGenerator()->create_module('forum', ['course' => $this->course->id]);
+        $fake = new fake_translator('de');
+        factory::phpunit_set_translator($fake);
+
+        manager::process_translation($postid, $otherforum->id, 'fr');
+
+        $this->assertCount(0, $fake->calls);
+        $this->assertFalse($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid]));
+    }
+
     public function test_process_translation_marks_notneeded_when_source_equals_target(): void {
         global $DB;
         $postid = $this->create_post('Bonjour');
