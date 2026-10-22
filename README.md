@@ -11,7 +11,9 @@ Developed by lern.link GmbH (Moodle Premium Partner).
 
 - Per-forum activation by trainers, global default by admins
 - Individual target language per user (global user preference)
-- Two backends: OpenAI (via Moodle `core_ai`) and DeepL Pro
+- Two backends: the Moodle AI subsystem (`core_ai`, uses whichever AI
+  provider the site has configured, e.g. OpenAI, Azure OpenAI, Ollama)
+  and DeepL Pro
 - Automatic source language detection
 - Pseudonymisation of personal data (e-mail, phone, IBAN, participant
   names) before content is sent to external services
@@ -23,8 +25,9 @@ Developed by lern.link GmbH (Moodle Premium Partner).
 ## Requirements
 
 - Moodle 4.5+ (tested up to 5.1)
-- PHP 8.1+
-- For OpenAI: a configured provider in the Moodle AI subsystem
+- PHP 8.2+ (PHP 8.1 is end-of-life and no longer receives security fixes)
+- For the Moodle AI subsystem backend: an enabled AI provider that
+  supports the "Generate text" action
 - For DeepL: a DeepL Pro API key
 
 ## Installation

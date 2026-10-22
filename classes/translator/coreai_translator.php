@@ -17,16 +17,18 @@
 namespace local_forumtranslation\translator;
 
 /**
- * Translator backed by the Moodle AI subsystem / OpenAI (US-012).
+ * Translator backed by the Moodle AI subsystem (core_ai, US-012).
  *
- * Uses a single generate_text action that detects the source language
- * and translates in one call (AK-009.1, AK-012.5).
+ * Uses whichever AI provider the site has enabled for the generate_text
+ * action (e.g. OpenAI, Azure OpenAI, Ollama). A single generate_text
+ * action detects the source language and translates in one call
+ * (AK-009.1, AK-012.5).
  *
  * @package    local_forumtranslation
  * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class openai_translator implements translator_interface {
+class coreai_translator implements translator_interface {
 
     #[\Override]
     public function translate(string $html, string $targetlang): translation_result {
@@ -59,7 +61,7 @@ class openai_translator implements translator_interface {
 
         if (get_config('local_forumtranslation', 'enablelogging')) {
             debugging(
-                'local_forumtranslation OpenAI: translated to ' . $targetlang
+                'local_forumtranslation core_ai: translated to ' . $targetlang
                     . ' (detected source ' . $parsed->sourcelang . ')',
                 DEBUG_DEVELOPER
             );
@@ -75,7 +77,7 @@ class openai_translator implements translator_interface {
 
     #[\Override]
     public function get_name(): string {
-        return 'openai';
+        return 'coreai';
     }
 
     /**

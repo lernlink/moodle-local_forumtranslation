@@ -32,10 +32,10 @@ $string['forumtranslation:configureforum'] = 'Automatische Übersetzung pro Foru
 
 // Admin settings.
 $string['settings_privacy_heading'] = 'Datenschutzhinweis';
-$string['settings_privacy_notice'] = 'Bei aktivierter automatischer Übersetzung werden Foreninhalte an einen externen Dienst (OpenAI oder DeepL) gesendet. Bei aktivierter Pseudonymisierung werden personenbezogene Daten wie E-Mail-Adressen, Telefonnummern und Teilnehmernamen vor der Übertragung durch Platzhalter ersetzt.';
+$string['settings_privacy_notice'] = 'Bei aktivierter automatischer Übersetzung werden Foreninhalte an einen externen Dienst (den im Moodle AI-Subsystem konfigurierten AI-Provider oder DeepL) gesendet. Bei aktivierter Pseudonymisierung werden personenbezogene Daten wie E-Mail-Adressen, Telefonnummern und Teilnehmernamen vor der Übertragung durch Platzhalter ersetzt.';
 $string['settings_service'] = 'Übersetzungsdienst';
 $string['settings_service_desc'] = 'Backend-Dienst für Übersetzungsanfragen.';
-$string['service_openai'] = 'OpenAI (via Moodle AI API)';
+$string['service_coreai'] = 'Moodle AI-Subsystem (konfigurierter AI-Provider)';
 $string['service_deepl'] = 'DeepL Pro';
 $string['settings_deeplapikey'] = 'DeepL API-Key';
 $string['settings_deeplapikey_desc'] = 'API-Key Ihres DeepL Pro-Accounts.';
@@ -103,7 +103,7 @@ $string['tasktranslatepost'] = 'Forenbeitrag übersetzen';
 $string['tasktranslatebacklog'] = 'Bestehende Forenbeiträge übersetzen';
 
 // Errors.
-$string['errornoprovider'] = 'Im Moodle AI-Subsystem ist kein OpenAI-Provider konfiguriert. Konfigurieren Sie einen Provider oder wechseln Sie zu DeepL.';
+$string['errornoprovider'] = 'Im Moodle AI-Subsystem ist kein AI-Provider für Textgenerierung konfiguriert. Konfigurieren Sie einen Provider oder wechseln Sie zu DeepL.';
 $string['errornodeeplkey'] = 'Es ist kein DeepL API-Key konfiguriert.';
 $string['errorunsupportedlang'] = 'Die erkannte Quellsprache wird nicht unterstützt.';
 $string['errortokenlost'] = 'Die Übersetzungsantwort hat nicht alle Pseudonymisierungs-Platzhalter erhalten und wurde verworfen.';

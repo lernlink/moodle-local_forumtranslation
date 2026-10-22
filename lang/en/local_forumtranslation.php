@@ -32,10 +32,10 @@ $string['forumtranslation:configureforum'] = 'Configure automatic translation pe
 
 // Admin settings.
 $string['settings_privacy_heading'] = 'Privacy notice';
-$string['settings_privacy_notice'] = 'When automatic translation is enabled, forum post content is sent to an external service (OpenAI or DeepL). With pseudonymisation enabled, personal data such as e-mail addresses, phone numbers and participant names are replaced by placeholders before transmission.';
+$string['settings_privacy_notice'] = 'When automatic translation is enabled, forum post content is sent to an external service (the AI provider configured in the Moodle AI subsystem, or DeepL). With pseudonymisation enabled, personal data such as e-mail addresses, phone numbers and participant names are replaced by placeholders before transmission.';
 $string['settings_service'] = 'Translation service';
 $string['settings_service_desc'] = 'Backend service used for translation requests.';
-$string['service_openai'] = 'OpenAI (via Moodle AI API)';
+$string['service_coreai'] = 'Moodle AI subsystem (configured AI provider)';
 $string['service_deepl'] = 'DeepL Pro';
 $string['settings_deeplapikey'] = 'DeepL API key';
 $string['settings_deeplapikey_desc'] = 'API key for your DeepL Pro account.';
@@ -103,7 +103,7 @@ $string['tasktranslatepost'] = 'Translate forum post';
 $string['tasktranslatebacklog'] = 'Translate existing forum posts';
 
 // Errors.
-$string['errornoprovider'] = 'No OpenAI provider is configured in the Moodle AI subsystem. Configure a provider or switch to DeepL.';
+$string['errornoprovider'] = 'No AI provider for text generation is configured in the Moodle AI subsystem. Configure a provider or switch to DeepL.';
 $string['errornodeeplkey'] = 'No DeepL API key is configured.';
 $string['errorunsupportedlang'] = 'The detected source language is not supported.';
 $string['errortokenlost'] = 'The translation response did not preserve all pseudonymisation placeholders and was discarded.';

@@ -40,9 +40,9 @@ if ($hassiteconfig) {
         'local_forumtranslation/service',
         get_string('settings_service', 'local_forumtranslation'),
         get_string('settings_service_desc', 'local_forumtranslation'),
-        'openai',
+        'coreai',
         [
-            'openai' => get_string('service_openai', 'local_forumtranslation'),
+            'coreai' => get_string('service_coreai', 'local_forumtranslation'),
             'deepl' => get_string('service_deepl', 'local_forumtranslation'),
         ]
     ));

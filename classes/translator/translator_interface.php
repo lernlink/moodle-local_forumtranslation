@@ -17,7 +17,7 @@
 namespace local_forumtranslation\translator;
 
 /**
- * Contract for translation backends (US-012 OpenAI, US-013 DeepL).
+ * Contract for translation backends (US-012 Moodle AI subsystem, US-013 DeepL).
  *
  * @package    local_forumtranslation
  * @copyright  2026 lern.link GmbH | Vadym Nersesov <nersesov.vadim@gmail.com>
@@ -46,7 +46,7 @@ interface translator_interface {
     public function is_available(): bool;
 
     /**
-     * Machine name of the backend ('openai' or 'deepl'), stored with the cache entry.
+     * Machine name of the backend ('coreai' or 'deepl'), stored with the cache entry.
      *
      * @return string The service identifier.
      */

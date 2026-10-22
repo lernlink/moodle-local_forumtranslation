@@ -38,9 +38,9 @@ class factory {
         if (defined('PHPUNIT_TEST') && PHPUNIT_TEST && self::$testtranslator !== null) {
             return self::$testtranslator;
         }
-        $service = get_config('local_forumtranslation', 'service') ?: 'openai';
+        $service = get_config('local_forumtranslation', 'service') ?: 'coreai';
         return match ($service) {
-            'openai' => new openai_translator(),
+            'coreai' => new coreai_translator(),
             'deepl' => new deepl_translator(),
             default => throw new \moodle_exception('errornoprovider', 'local_forumtranslation'),
         };

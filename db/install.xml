@@ -23,7 +23,7 @@
         <FIELD NAME="sourcelang" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Detected source language"/>
         <FIELD NAME="targetlang" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="translation" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Translated HTML content"/>
-        <FIELD NAME="service" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Backend used: openai or deepl"/>
+        <FIELD NAME="service" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Backend used: coreai or deepl"/>
         <FIELD NAME="status" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 pending, 1 done, 2 failed, 3 notneeded"/>
         <FIELD NAME="failcount" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
