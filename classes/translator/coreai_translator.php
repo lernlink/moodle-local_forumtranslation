@@ -73,9 +73,17 @@ class coreai_translator implements translator_interface {
         return self::parse_response((string) ($data['generatedcontent'] ?? ''));
     }
 
+    /**
+     * Whether an enabled AI provider supports the generate_text action.
+     *
+     * is_action_available() is static in Moodle 4.5 and an instance method
+     * from 5.0 on; calling it on the DI instance works with both.
+     *
+     * @return bool True if the backend can serve requests.
+     */
     #[\Override]
     public function is_available(): bool {
-        return \core_ai\manager::is_action_available(\core_ai\aiactions\generate_text::class);
+        return \core\di::get(\core_ai\manager::class)->is_action_available(\core_ai\aiactions\generate_text::class);
     }
 
     #[\Override]
