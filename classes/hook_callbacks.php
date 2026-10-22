@@ -24,10 +24,16 @@ namespace local_forumtranslation;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_callbacks {
+    /** @var string[] Forum pages that show posts: discussion list and single discussion. */
+    const FORUM_PAGETYPES = ['mod-forum-view', 'mod-forum-discuss'];
+
     /**
      * Inject the AMD module on forum view/discussion pages when the
      * forum has automatic translation enabled and the user holds the
      * viewtranslation capability (US-006b, US-006c, US-008, US-011).
+     *
+     * Other pages of the forum module (settings form, post form, reports)
+     * get no UI: the info dialog would otherwise cover the settings form.
      *
      * @param \core\hook\output\before_footer_html_generation $hook The hook.
      * @return void
@@ -37,7 +43,7 @@ class hook_callbacks {
     ): void {
         global $PAGE, $USER;
 
-        if (!$PAGE->cm || $PAGE->cm->modname !== 'forum') {
+        if (!$PAGE->cm || $PAGE->cm->modname !== 'forum' || !in_array($PAGE->pagetype, self::FORUM_PAGETYPES, true)) {
             return;
         }
         $forumid = (int) $PAGE->cm->instance;
