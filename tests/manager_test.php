@@ -146,31 +146,24 @@ final class manager_test extends \advanced_testcase {
         $this->assertEqualsCanonicalizing([$post1, $post2], manager::get_untranslated_posts($this->forum->id, 'es', 10));
     }
 
-    public function test_get_untranslated_posts_skips_deleted_posts_and_foreign_private_replies(): void {
+    public function test_get_untranslated_posts_skips_deleted_posts_only(): void {
         global $DB;
         $firstpost = $this->create_post('Erster Beitrag');
         $deleted = $this->create_post('Gelöscht');
         $DB->set_field('forum_posts', 'deleted', 1, ['id' => $deleted]);
         $privatereply = $this->create_private_reply($firstpost);
-        $recipient = (int) $DB->get_field('forum_posts', 'userid', ['id' => $firstpost]);
-        set_user_preference(manager::PREF_TARGETLANG, 'fr', $recipient);
 
-        // The recipient of the private reply reads French: the reply is part of the French backlog.
-        $this->assertSame([$firstpost, $privatereply], manager::get_untranslated_posts($this->forum->id, 'fr', 10));
-        // Nobody involved reads Spanish.
-        $this->assertSame([$firstpost], manager::get_untranslated_posts($this->forum->id, 'es', 10));
+        // Private replies are part of the backlog like any other post.
+        $this->assertSame([$firstpost, $privatereply], manager::get_untranslated_posts($this->forum->id, 'es', 10));
     }
 
-    public function test_queue_post_translations_uses_participant_languages_for_private_replies(): void {
-        global $DB;
+    public function test_private_replies_are_queued_for_all_active_languages(): void {
         $firstpost = $this->create_post();
         $privatereply = $this->create_private_reply($firstpost);
-        $recipient = (int) $DB->get_field('forum_posts', 'userid', ['id' => $firstpost]);
-        $replyauthor = (int) $DB->get_field('forum_posts', 'userid', ['id' => $privatereply]);
-        $bystander = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
-        set_user_preference(manager::PREF_TARGETLANG, 'fr', $recipient);
-        set_user_preference(manager::PREF_TARGETLANG, 'de', $replyauthor);
-        set_user_preference(manager::PREF_TARGETLANG, 'es', $bystander->id);
+        foreach (['fr', 'es'] as $lang) {
+            $reader = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+            set_user_preference(manager::PREF_TARGETLANG, $lang, $reader->id);
+        }
         manager::purge_active_languages($this->forum->id);
 
         manager::queue_post_translations($privatereply, $this->forum->id);
@@ -179,25 +172,19 @@ final class manager_test extends \advanced_testcase {
             fn($task) => $task->get_custom_data()->targetlang,
             \core\task\manager::get_adhoc_tasks(translate_post::class)
         );
-        $this->assertEqualsCanonicalizing(['de', 'fr'], array_values($langs));
+        $this->assertEqualsCanonicalizing(['fr', 'es'], array_values($langs));
     }
 
-    public function test_process_translation_of_private_reply_only_for_participant_languages(): void {
+    public function test_process_translation_translates_private_replies(): void {
         global $DB;
-        $firstpost = $this->create_post();
-        $privatereply = $this->create_private_reply($firstpost);
-        $recipient = (int) $DB->get_field('forum_posts', 'userid', ['id' => $firstpost]);
-        set_user_preference(manager::PREF_TARGETLANG, 'fr', $recipient);
+        $privatereply = $this->create_private_reply($this->create_post());
         $fake = new fake_translator('de');
         factory::phpunit_set_translator($fake);
 
         manager::process_translation($privatereply, $this->forum->id, 'es');
-        $this->assertCount(0, $fake->calls);
-        $this->assertFalse($DB->record_exists('local_forumtranslation_cache', ['postid' => $privatereply]));
 
-        manager::process_translation($privatereply, $this->forum->id, 'fr');
         $this->assertCount(1, $fake->calls);
-        $status = $DB->get_field('local_forumtranslation_cache', 'status', ['postid' => $privatereply, 'targetlang' => 'fr']);
+        $status = $DB->get_field('local_forumtranslation_cache', 'status', ['postid' => $privatereply, 'targetlang' => 'es']);
         $this->assertSame(manager::STATUS_DONE, (int) $status);
     }
 
