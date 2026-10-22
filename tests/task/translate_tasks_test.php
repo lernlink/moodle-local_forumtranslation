@@ -89,7 +89,7 @@ final class translate_tasks_test extends \advanced_testcase {
      * @param int $postid Forum post id.
      * @return int|null Status, null if there is no row.
      */
-    private function status(int $postid): ?int {
+    private function translation_status(int $postid): ?int {
         global $DB;
         $status = $DB->get_field('local_forumtranslation_cache', 'status', ['postid' => $postid, 'targetlang' => 'fr']);
         return $status === false ? null : (int) $status;
@@ -105,7 +105,7 @@ final class translate_tasks_test extends \advanced_testcase {
         // No exception: Moodle must not retry the task.
         $this->post_task($postid)->execute();
 
-        $this->assertSame(manager::STATUS_FAILED, $this->status($postid));
+        $this->assertSame(manager::STATUS_FAILED, $this->translation_status($postid));
     }
 
     public function test_translate_post_rethrows_transient_errors_for_retry(): void {
@@ -120,7 +120,7 @@ final class translate_tasks_test extends \advanced_testcase {
         } catch (\moodle_exception $e) {
             $this->assertSame('errordeeplhttp', $e->errorcode);
         }
-        $this->assertSame(manager::STATUS_FAILED, $this->status($postid));
+        $this->assertSame(manager::STATUS_FAILED, $this->translation_status($postid));
     }
 
     public function test_translate_post_passes_forum_context_and_post_author(): void {
@@ -168,7 +168,7 @@ final class translate_tasks_test extends \advanced_testcase {
             $this->runAdhocTasks(translate_forum_backlog::class);
         }
         foreach ($postids as $postid) {
-            $this->assertSame(manager::STATUS_DONE, $this->status($postid));
+            $this->assertSame(manager::STATUS_DONE, $this->translation_status($postid));
         }
     }
 
