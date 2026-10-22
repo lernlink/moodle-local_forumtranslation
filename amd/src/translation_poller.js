@@ -32,6 +32,34 @@ const BACKOFF = [2000, 4000, 8000, 15000];
  */
 const MAX_DURATION = 300000;
 
+/** @var {Number} Post ids per web service call (the server accepts at most 200). */
+const CHUNK_SIZE = 100;
+
+/**
+ * Fetch translation states for any number of posts.
+ *
+ * Long discussions are split into chunks; core/ajax sends all chunks in
+ * a single HTTP request.
+ *
+ * @param {Number} cmid Course module id.
+ * @param {Number[]} postids Post ids.
+ * @returns {Promise<Object[]>} Translation states of all chunks.
+ */
+export const fetchTranslations = async(cmid, postids) => {
+    const requests = [];
+    for (let i = 0; i < postids.length; i += CHUNK_SIZE) {
+        requests.push({
+            methodname: 'local_forumtranslation_get_translations',
+            args: {cmid: cmid, postids: postids.slice(i, i + CHUNK_SIZE)},
+        });
+    }
+    const results = [];
+    for (const response of Ajax.call(requests)) {
+        results.push(...await response);
+    }
+    return results;
+};
+
 /**
  * Poller for pending post translations.
  */
@@ -93,10 +121,7 @@ export default class Poller {
         const postids = Array.from(this.pending);
         const generation = this.generation;
         try {
-            const results = await Ajax.call([{
-                methodname: 'local_forumtranslation_get_translations',
-                args: {cmid: this.cmid, postids: postids},
-            }])[0];
+            const results = await fetchTranslations(this.cmid, postids);
             if (generation !== this.generation) {
                 // Stopped while the request was running (e.g. language changed): drop stale results.
                 return;

@@ -24,6 +24,7 @@ namespace local_forumtranslation\anonymizer;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\anonymizer\anonymizer
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\anonymizer\anonymizer::class)]
 final class anonymizer_test extends \advanced_testcase {
     /** @var anonymizer The anonymizer under test. */
     private anonymizer $anonymizer;

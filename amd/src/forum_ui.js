@@ -27,7 +27,7 @@ import Ajax from 'core/ajax';
 import {getString, getStrings} from 'core/str';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
-import Poller from 'local_forumtranslation/translation_poller';
+import Poller, {fetchTranslations} from 'local_forumtranslation/translation_poller';
 
 /** @var {Number} Cache status: queued and waiting. */
 const STATUS_PENDING = 0;
@@ -227,7 +227,7 @@ const loadTranslations = async(config, poller, langName) => {
 
     let results = [];
     try {
-        results = await callWs('local_forumtranslation_get_translations', {cmid: config.cmid, postids});
+        results = await fetchTranslations(config.cmid, postids);
     } catch (e) {
         window.console.debug('local_forumtranslation get_translations error', e);
     }

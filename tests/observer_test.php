@@ -31,6 +31,7 @@ require_once($CFG->dirroot . '/course/lib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\observer
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\observer::class)]
 final class observer_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;
@@ -83,7 +84,6 @@ final class observer_test extends \advanced_testcase {
             'targetlang' => 'en',
             'translation' => '<p>Translation</p>',
             'status' => manager::STATUS_DONE,
-            'failcount' => 0,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);

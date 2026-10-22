@@ -30,6 +30,8 @@ require_once($CFG->dirroot . '/course/lib.php');
  * @covers     \backup_local_forumtranslation_plugin
  * @covers     \restore_local_forumtranslation_plugin
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_local_forumtranslation_plugin::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_local_forumtranslation_plugin::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Duplicating an enabled forum carries the translation flag to the copy.

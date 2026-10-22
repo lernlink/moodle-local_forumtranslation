@@ -32,6 +32,7 @@ require_once(__DIR__ . '/fixtures/fake_translator.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\manager
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\manager::class)]
 final class manager_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;
@@ -136,7 +137,6 @@ final class manager_test extends \advanced_testcase {
             'postid' => $post1,
             'targetlang' => 'fr',
             'status' => manager::STATUS_DONE,
-            'failcount' => 0,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);
@@ -175,9 +175,11 @@ final class manager_test extends \advanced_testcase {
 
         manager::queue_post_translations($privatereply, $this->forum->id);
 
-        $langs = $DB->get_fieldset_select('local_forumtranslation_cache', 'targetlang', 'postid = ?', [$privatereply]);
-        $this->assertEqualsCanonicalizing(['de', 'fr'], $langs);
-        $this->assertCount(2, \core\task\manager::get_adhoc_tasks(translate_post::class));
+        $langs = array_map(
+            fn($task) => $task->get_custom_data()->targetlang,
+            \core\task\manager::get_adhoc_tasks(translate_post::class)
+        );
+        $this->assertEqualsCanonicalizing(['de', 'fr'], array_values($langs));
     }
 
     public function test_process_translation_of_private_reply_only_for_participant_languages(): void {
@@ -209,7 +211,6 @@ final class manager_test extends \advanced_testcase {
                 'postid' => $postid,
                 'targetlang' => 'fr',
                 'status' => manager::STATUS_DONE,
-                'failcount' => 0,
                 'timecreated' => time(),
                 'timemodified' => time(),
             ]);
@@ -232,7 +233,6 @@ final class manager_test extends \advanced_testcase {
             'postid' => $postid,
             'targetlang' => 'fr',
             'status' => manager::STATUS_FAILED,
-            'failcount' => 3,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);
@@ -240,7 +240,6 @@ final class manager_test extends \advanced_testcase {
         $this->assertTrue(manager::retry_translation($postid, $this->forum->id, 'fr'));
         $row = $DB->get_record('local_forumtranslation_cache', ['id' => $cacheid]);
         $this->assertSame(manager::STATUS_PENDING, (int) $row->status);
-        $this->assertSame(0, (int) $row->failcount);
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks(translate_post::class));
 
         // A non-failed row cannot be retried.
@@ -282,20 +281,17 @@ final class manager_test extends \advanced_testcase {
             'targetlang' => 'fr',
             'status' => manager::STATUS_DONE,
             'translation' => 'old',
-            'failcount' => 0,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);
 
         manager::invalidate_post($postid, $this->forum->id);
 
-        // Old DONE row is gone, a fresh PENDING row was queued for the active language.
-        $rows = $DB->get_records('local_forumtranslation_cache', ['postid' => $postid]);
-        $this->assertCount(1, $rows);
-        $row = reset($rows);
-        $this->assertSame(manager::STATUS_PENDING, (int) $row->status);
-        $this->assertSame('fr', $row->targetlang);
-        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(translate_post::class));
+        // Old DONE row is gone and a task for the active language is queued; the task writes the new row.
+        $this->assertFalse($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid]));
+        $tasks = \core\task\manager::get_adhoc_tasks(translate_post::class);
+        $this->assertCount(1, $tasks);
+        $this->assertSame('fr', reset($tasks)->get_custom_data()->targetlang);
     }
 
     public function test_process_translation_stores_done_result(): void {
@@ -355,6 +351,106 @@ final class manager_test extends \advanced_testcase {
 
         $row = $DB->get_record('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => 'fr']);
         $this->assertSame(manager::STATUS_FAILED, (int) $row->status);
-        $this->assertSame(1, (int) $row->failcount);
+    }
+
+    public function test_process_translation_skips_unchanged_content(): void {
+        global $DB;
+        $postid = $this->create_post('Guten Morgen');
+        $fake = new fake_translator('de');
+        factory::phpunit_set_translator($fake);
+
+        manager::process_translation($postid, $this->forum->id, 'fr');
+        manager::process_translation($postid, $this->forum->id, 'fr');
+        $this->assertCount(1, $fake->calls, 'Unchanged content must not be sent to the backend again');
+
+        $DB->set_field('forum_posts', 'message', 'Guten Abend', ['id' => $postid]);
+        manager::process_translation($postid, $this->forum->id, 'fr');
+
+        $this->assertCount(2, $fake->calls);
+        $translation = $DB->get_field('local_forumtranslation_cache', 'translation', ['postid' => $postid, 'targetlang' => 'fr']);
+        $this->assertStringContainsString('Guten Abend', $translation);
+    }
+
+    public function test_duplicate_tasks_after_edit_call_the_backend_once(): void {
+        global $DB;
+        $postid = $this->create_post('Erste Fassung');
+        manager::set_forum_enabled($this->forum->id, true);
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        set_user_preference(manager::PREF_TARGETLANG, 'fr', $student->id);
+        manager::purge_active_languages($this->forum->id);
+        $fake = new fake_translator('de');
+        factory::phpunit_set_translator($fake);
+
+        // A task queued for the first version is still waiting when the post is edited.
+        manager::queue_post_translations($postid, $this->forum->id);
+        $DB->set_field('forum_posts', 'message', 'Zweite Fassung', ['id' => $postid]);
+        manager::invalidate_post($postid, $this->forum->id);
+        $this->assertCount(2, \core\task\manager::get_adhoc_tasks(translate_post::class));
+
+        $this->runAdhocTasks(translate_post::class);
+
+        $this->assertCount(1, $fake->calls);
+        $this->assertStringContainsString('Zweite Fassung', $fake->calls[0]['html']);
+    }
+
+    public function test_queue_post_translations_inside_a_transaction(): void {
+        global $DB;
+        $postid = $this->create_post();
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        set_user_preference(manager::PREF_TARGETLANG, 'fr', $student->id);
+        manager::purge_active_languages($this->forum->id);
+
+        // Observers run inside mod_forum's request, possibly within its transaction.
+        $transaction = $DB->start_delegated_transaction();
+        manager::queue_post_translations($postid, $this->forum->id);
+        $transaction->allow_commit();
+
+        // Only the task is queued; no cache row is written that could conflict with another request.
+        $this->assertFalse($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid]));
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(translate_post::class));
+    }
+
+    public function test_post_translated_event_only_when_logging_is_enabled(): void {
+        global $DB;
+        $postid = $this->create_post('Guten Morgen');
+        factory::phpunit_set_translator(new fake_translator('de'));
+
+        $sink = $this->redirectEvents();
+        manager::process_translation($postid, $this->forum->id, 'fr');
+        $this->assertEmpty(array_filter($sink->get_events(), fn($e) => $e instanceof event\post_translated));
+
+        set_config('enablelogging', 1, 'local_forumtranslation');
+        $DB->set_field('forum_posts', 'message', 'Guten Abend', ['id' => $postid]);
+        $sink->clear();
+        manager::process_translation($postid, $this->forum->id, 'fr');
+
+        $events = array_values(array_filter($sink->get_events(), fn($e) => $e instanceof event\post_translated));
+        $this->assertCount(1, $events);
+        $this->assertSame($postid, (int) $events[0]->objectid);
+        $this->assertSame((int) $DB->get_field('forum_posts', 'userid', ['id' => $postid]), (int) $events[0]->relateduserid);
+        $this->assertSame(['de', 'fr', 'fake'], [
+            $events[0]->other['sourcelang'], $events[0]->other['targetlang'], $events[0]->other['service'],
+        ]);
+    }
+
+    public function test_translation_failed_event(): void {
+        $postid = $this->create_post();
+        set_config('enablelogging', 1, 'local_forumtranslation');
+        factory::phpunit_set_translator(
+            new fake_translator('de', new \moodle_exception('errordeeplhttp', 'local_forumtranslation', '', 503))
+        );
+
+        $sink = $this->redirectEvents();
+        try {
+            manager::process_translation($postid, $this->forum->id, 'fr');
+            $this->fail('The backend error must be rethrown');
+        } catch (\moodle_exception $e) {
+            // Expected, the task would retry.
+            $this->assertSame('errordeeplhttp', $e->errorcode);
+        }
+
+        $events = array_values(array_filter($sink->get_events(), fn($e) => $e instanceof event\translation_failed));
+        $this->assertCount(1, $events);
+        $this->assertSame('errordeeplhttp', $events[0]->other['errorcode']);
     }
 }

@@ -18,6 +18,8 @@ namespace local_forumtranslation;
 
 use local_forumtranslation\anonymizer\anonymizer;
 use local_forumtranslation\anonymizer\masked_content;
+use local_forumtranslation\event\post_translated;
+use local_forumtranslation\event\translation_failed;
 use local_forumtranslation\task\translate_post;
 use local_forumtranslation\task\translate_forum_backlog;
 use local_forumtranslation\translator\factory;
@@ -37,7 +39,7 @@ class manager {
     /** @var int Translation completed successfully. */
     const STATUS_DONE = 1;
 
-    /** @var int Translation failed (see failcount). */
+    /** @var int Translation failed; can be retried manually (US-014). */
     const STATUS_FAILED = 2;
 
     /** @var int Source language equals target language, nothing to do (AK-007.4). */
@@ -211,7 +213,6 @@ class manager {
             return false;
         }
         $record->status = self::STATUS_PENDING;
-        $record->failcount = 0;
         $record->timemodified = time();
         $DB->update_record('local_forumtranslation_cache', $record);
 
@@ -326,7 +327,7 @@ class manager {
         // Forum and course are taken from the post itself, never from the task data,
         // so participant names are masked against the post's real course.
         $post = $DB->get_record_sql(
-            "SELECT p.id, p.userid, p.message, p.deleted, p.privatereplyto, d.forum, d.course
+            "SELECT p.id, p.discussion, p.userid, p.message, p.deleted, p.privatereplyto, d.forum, d.course
                FROM {forum_posts} p
                JOIN {forum_discussions} d ON d.id = p.discussion
               WHERE p.id = :postid",
@@ -346,6 +347,20 @@ class manager {
             return;
         }
 
+        // Several tasks may cover the same post (post edited, backlog, duplicate events):
+        // only call the paid backend if this exact content is not translated yet.
+        $sourcehash = sha1($post->message);
+        $existing = $DB->get_record(
+            'local_forumtranslation_cache',
+            ['postid' => $postid, 'targetlang' => $targetlang],
+            'id, status, sourcehash'
+        );
+        $finished = [self::STATUS_DONE, self::STATUS_NOTNEEDED];
+        if ($existing && in_array((int) $existing->status, $finished, true) && $existing->sourcehash === $sourcehash) {
+            return;
+        }
+
+        $context = \context_module::instance($cm->id);
         $anonymise = anonymizer::is_enabled();
         $anonymizer = new anonymizer();
         $masked = $anonymise
@@ -355,23 +370,21 @@ class manager {
         $translator = factory::create();
 
         try {
-            $result = $translator->translate(
-                $masked->text,
-                $targetlang,
-                \context_module::instance($cm->id),
-                (int) $post->userid
-            );
+            $result = $translator->translate($masked->text, $targetlang, $context, (int) $post->userid);
         } catch (\Throwable $e) {
             // Record the failure; the task decides whether Moodle retries (AK-007.7).
-            self::set_cache_status($postid, $targetlang, self::STATUS_FAILED, [
-                'failcount' => self::next_failcount($postid, $targetlang),
+            self::set_cache_status($postid, $targetlang, self::STATUS_FAILED);
+            self::trigger_event(translation_failed::class, $post, $context, [
+                'targetlang' => $targetlang,
+                'service' => $translator->get_name(),
+                'errorcode' => $e instanceof \moodle_exception ? $e->errorcode : get_class($e),
             ]);
             throw $e;
         }
 
         // Source equals target: nothing to translate (AK-007.4).
         if ($result->sourcelang === $targetlang) {
-            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED);
+            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED, ['sourcehash' => $sourcehash]);
             return;
         }
 
@@ -379,8 +392,11 @@ class manager {
             $text = $anonymise ? $anonymizer->unmask($result->text, $masked) : $result->text;
         } catch (\moodle_exception $e) {
             // Deterministic failure (token lost): discard, do not retry.
-            self::set_cache_status($postid, $targetlang, self::STATUS_FAILED, [
-                'failcount' => self::next_failcount($postid, $targetlang),
+            self::set_cache_status($postid, $targetlang, self::STATUS_FAILED);
+            self::trigger_event(translation_failed::class, $post, $context, [
+                'targetlang' => $targetlang,
+                'service' => $translator->get_name(),
+                'errorcode' => $e->errorcode,
             ]);
             self::log("post {$postid} -> {$targetlang} discarded: " . $e->getMessage());
             return;
@@ -390,11 +406,36 @@ class manager {
             'sourcelang' => $result->sourcelang,
             'translation' => $text,
             'service' => $translator->get_name(),
+            'sourcehash' => $sourcehash,
         ]);
+        self::trigger_event(post_translated::class, $post, $context, [
+            'sourcelang' => $result->sourcelang,
+            'targetlang' => $targetlang,
+            'service' => $translator->get_name(),
+        ]);
+    }
 
-        if (get_config('local_forumtranslation', 'enablelogging')) {
-            self::log("post {$postid} {$result->sourcelang} -> {$targetlang} translated via {$translator->get_name()}");
+    /**
+     * Trigger a translation event for auditing, if logging is enabled (AK-017.3).
+     *
+     * The events contain ids, language codes and the service name only, never post content.
+     *
+     * @param string          $eventclass post_translated or translation_failed.
+     * @param \stdClass       $post       Post record (id, discussion, userid).
+     * @param \context_module $context    Forum module context.
+     * @param array           $other      Event-specific data besides the discussion id.
+     * @return void
+     */
+    private static function trigger_event(string $eventclass, \stdClass $post, \context_module $context, array $other): void {
+        if (!get_config('local_forumtranslation', 'enablelogging')) {
+            return;
         }
+        $eventclass::create([
+            'objectid' => (int) $post->id,
+            'context' => $context,
+            'relateduserid' => (int) $post->userid,
+            'other' => ['discussionid' => (int) $post->discussion] + $other,
+        ])->trigger();
     }
 
     /**
@@ -516,8 +557,12 @@ class manager {
     }
 
     /**
-     * Create a pending cache row and queue a single translate_post task,
-     * deduplicating via the (postid, targetlang) unique index (AK-007.1).
+     * Queue a translate_post task for a post and language without a cache row yet (AK-007.1).
+     *
+     * No cache row is written here; the task creates it. This runs inside
+     * mod_forum's request, possibly within its database transaction, where
+     * a unique-index conflict must not occur. A duplicate task is harmless:
+     * process_translation() skips content that is already translated.
      *
      * @param int    $postid     Forum post id.
      * @param int    $forumid    Forum instance id.
@@ -527,20 +572,6 @@ class manager {
     private static function queue_single_translation(int $postid, int $forumid, string $targetlang): void {
         global $DB;
         if ($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang])) {
-            return;
-        }
-        try {
-            $now = time();
-            $DB->insert_record('local_forumtranslation_cache', (object) [
-                'postid' => $postid,
-                'targetlang' => $targetlang,
-                'status' => self::STATUS_PENDING,
-                'failcount' => 0,
-                'timecreated' => $now,
-                'timemodified' => $now,
-            ]);
-        } catch (\dml_exception $e) {
-            // Lost the unique-index race against a concurrent request.
             return;
         }
         $task = new translate_post();
@@ -565,7 +596,6 @@ class manager {
             $record = (object) [
                 'postid' => $postid,
                 'targetlang' => $targetlang,
-                'failcount' => 0,
                 'timecreated' => $now,
             ];
         }
@@ -579,22 +609,5 @@ class manager {
         } else {
             $DB->update_record('local_forumtranslation_cache', $record);
         }
-    }
-
-    /**
-     * The next failure count for a cache row (current value + 1).
-     *
-     * @param int    $postid     Forum post id.
-     * @param string $targetlang Target language code.
-     * @return int Incremented failure count.
-     */
-    private static function next_failcount(int $postid, string $targetlang): int {
-        global $DB;
-        $current = $DB->get_field(
-            'local_forumtranslation_cache',
-            'failcount',
-            ['postid' => $postid, 'targetlang' => $targetlang]
-        );
-        return ((int) $current) + 1;
     }
 }

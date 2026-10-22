@@ -28,6 +28,8 @@ use local_forumtranslation\manager;
  * @covers     \local_forumtranslation\external\get_translations
  * @covers     \local_forumtranslation\local\post_access
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\get_translations::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\local\post_access::class)]
 final class get_translations_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;
@@ -79,7 +81,6 @@ final class get_translations_test extends \advanced_testcase {
             'translation' => $translation,
             'service' => 'deepl',
             'status' => manager::STATUS_DONE,
-            'failcount' => 0,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);
@@ -208,6 +209,17 @@ final class get_translations_test extends \advanced_testcase {
 
         $this->setUser($author);
         $this->assertCount(1, $this->get_translations($forum, [$postid]));
+    }
+
+    public function test_too_many_post_ids_are_rejected(): void {
+        $reader = $this->create_reader($this->course);
+        $this->setUser($reader);
+
+        // The limit itself is accepted.
+        $this->assertSame([], $this->get_translations($this->forum, range(1, get_translations::MAX_POSTIDS)));
+
+        $this->expectException(\invalid_parameter_exception::class);
+        $this->get_translations($this->forum, range(1, get_translations::MAX_POSTIDS + 1));
     }
 
     public function test_deleted_posts_are_not_returned(): void {

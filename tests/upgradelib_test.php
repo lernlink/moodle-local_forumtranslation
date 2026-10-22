@@ -30,6 +30,8 @@ require_once($CFG->dirroot . '/local/forumtranslation/db/upgradelib.php');
  * @covers     ::local_forumtranslation_rename_openai_service
  * @covers     ::local_forumtranslation_delete_orphaned_data
  */
+#[\PHPUnit\Framework\Attributes\CoversFunction('local_forumtranslation_rename_openai_service')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('local_forumtranslation_delete_orphaned_data')]
 final class upgradelib_test extends \advanced_testcase {
     /**
      * Insert a cache row for the given service identifier.
@@ -46,7 +48,6 @@ final class upgradelib_test extends \advanced_testcase {
             'translation' => '<p>Hello</p>',
             'service' => $service,
             'status' => 1,
-            'failcount' => 0,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);

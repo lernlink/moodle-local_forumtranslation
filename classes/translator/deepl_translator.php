@@ -33,6 +33,18 @@ class deepl_translator implements translator_interface {
     /** @var string DeepL API Free endpoint (keys ending in ':fx'). */
     const ENDPOINT_FREE = 'https://api-free.deepl.com/v2/translate';
 
+    /** @var \curl|null HTTP client given to the constructor (unit tests); null creates one per request. */
+    private ?\curl $curl;
+
+    /**
+     * Constructor.
+     *
+     * @param \curl|null $curl HTTP client to use, mainly for unit tests; null creates one per request.
+     */
+    public function __construct(?\curl $curl = null) {
+        $this->curl = $curl;
+    }
+
     #[\Override]
     public function translate(string $html, string $targetlang, \context $context, int $userid): translation_result {
         global $CFG;
@@ -44,7 +56,7 @@ class deepl_translator implements translator_interface {
 
         require_once($CFG->libdir . '/filelib.php');
 
-        $curl = new \curl();
+        $curl = $this->curl ?? new \curl();
         $curl->setHeader('Authorization: DeepL-Auth-Key ' . $apikey);
         $curl->setHeader('Content-Type: application/x-www-form-urlencoded');
 

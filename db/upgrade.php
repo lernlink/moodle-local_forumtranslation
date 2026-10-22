@@ -33,6 +33,9 @@ require_once(__DIR__ . '/upgradelib.php');
  * @return bool Always true.
  */
 function xmldb_local_forumtranslation_upgrade($oldversion) {
+    global $DB;
+    $dbman = $DB->get_manager();
+
     if ($oldversion < 2026102200) {
         // Rename the 'openai' service identifier to 'coreai' (setting and cache rows).
         local_forumtranslation_rename_openai_service();
@@ -45,6 +48,24 @@ function xmldb_local_forumtranslation_upgrade($oldversion) {
         local_forumtranslation_delete_orphaned_data();
 
         upgrade_plugin_savepoint(true, 2026102202, 'local', 'forumtranslation');
+    }
+
+    if ($oldversion < 2026102207) {
+        $table = new xmldb_table('local_forumtranslation_cache');
+
+        // Hash of the translated message: skip API calls for content that is already translated.
+        $field = new xmldb_field('sourcehash', XMLDB_TYPE_CHAR, '40', null, null, null, null, 'service');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // The failure counter was never used for anything.
+        $field = new xmldb_field('failcount');
+        if ($dbman->field_exists($table, $field)) {
+            $dbman->drop_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026102207, 'local', 'forumtranslation');
     }
 
     return true;

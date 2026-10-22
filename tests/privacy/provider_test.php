@@ -30,6 +30,7 @@ use local_forumtranslation\manager;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\privacy\provider
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\privacy\provider::class)]
 final class provider_test extends \core_privacy\tests\provider_testcase {
     /** @var \stdClass First forum. */
     private \stdClass $forum;
@@ -102,7 +103,6 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             'translation' => "<p>Translation of {$postid} into {$targetlang}</p>",
             'service' => 'deepl',
             'status' => manager::STATUS_DONE,
-            'failcount' => 0,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);

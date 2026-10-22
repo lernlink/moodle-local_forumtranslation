@@ -33,6 +33,9 @@ use mod_forum\local\entities\post as post_entity;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class get_translations extends external_api {
+    /** @var int Maximum number of post ids per call; the JS client sends larger pages in chunks. */
+    const MAX_POSTIDS = 200;
+
     /**
      * Parameter definition.
      *
@@ -42,7 +45,8 @@ class get_translations extends external_api {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Course module id of the forum'),
             'postids' => new external_multiple_structure(
-                new external_value(PARAM_INT, 'Forum post id')
+                new external_value(PARAM_INT, 'Forum post id'),
+                'Post ids, at most ' . self::MAX_POSTIDS
             ),
         ]);
     }
@@ -70,6 +74,9 @@ class get_translations extends external_api {
             'cmid' => $cmid,
             'postids' => $postids,
         ]);
+        if (count($postids) > self::MAX_POSTIDS) {
+            throw new \invalid_parameter_exception('At most ' . self::MAX_POSTIDS . ' post ids per call');
+        }
 
         $cm = get_coursemodule_from_id('forum', $cmid, 0, false, MUST_EXIST);
         $context = \context_module::instance($cm->id);

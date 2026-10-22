@@ -62,6 +62,7 @@ class provider implements
             'targetlang' => 'privacy:metadata:cache:targetlang',
             'translation' => 'privacy:metadata:cache:translation',
             'service' => 'privacy:metadata:cache:service',
+            'sourcehash' => 'privacy:metadata:cache:sourcehash',
             'timecreated' => 'privacy:metadata:cache:timecreated',
             'timemodified' => 'privacy:metadata:cache:timemodified',
         ], 'privacy:metadata:cache');

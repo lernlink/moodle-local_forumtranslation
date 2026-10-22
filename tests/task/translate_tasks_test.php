@@ -34,6 +34,8 @@ require_once(__DIR__ . '/../fixtures/fake_translator.php');
  * @covers     \local_forumtranslation\task\translate_post
  * @covers     \local_forumtranslation\task\translate_forum_backlog
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\task\translate_post::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\task\translate_forum_backlog::class)]
 final class translate_tasks_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;
@@ -179,7 +181,6 @@ final class translate_tasks_test extends \advanced_testcase {
             'postid' => $postid,
             'targetlang' => 'fr',
             'status' => manager::STATUS_FAILED,
-            'failcount' => 1,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);

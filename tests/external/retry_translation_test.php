@@ -28,6 +28,7 @@ use local_forumtranslation\task\translate_post;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\external\retry_translation
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\retry_translation::class)]
 final class retry_translation_test extends \advanced_testcase {
     /** @var \stdClass Test course. */
     private \stdClass $course;
@@ -65,7 +66,6 @@ final class retry_translation_test extends \advanced_testcase {
             'postid' => $discussion->firstpost,
             'targetlang' => 'en',
             'status' => manager::STATUS_FAILED,
-            'failcount' => 3,
             'timecreated' => time(),
             'timemodified' => time(),
         ]);

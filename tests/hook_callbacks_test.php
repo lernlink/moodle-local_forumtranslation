@@ -24,6 +24,7 @@ namespace local_forumtranslation;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_forumtranslation\hook_callbacks
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\hook_callbacks::class)]
 final class hook_callbacks_test extends \advanced_testcase {
     /**
      * Run the footer hook on a fresh page of an enabled forum and report whether the UI was added.
