@@ -121,9 +121,9 @@ class manager {
      * Queue translation tasks for one post into all active target
      * languages of the forum (AK-007.1, AK-007.9).
      *
-     * Deleted posts and private replies are never translated: private
-     * replies are visible to two people only and must not be sent to an
-     * external service for every active language of the forum.
+     * Deleted posts are never translated. Private replies are visible to
+     * their author and recipient only, so they are translated into the
+     * target languages of these two participants, not of the whole forum.
      *
      * @param int $postid  Forum post id.
      * @param int $forumid Forum instance id.
@@ -131,12 +131,45 @@ class manager {
      */
     public static function queue_post_translations(int $postid, int $forumid): void {
         global $DB;
-        if (!$DB->record_exists('forum_posts', ['id' => $postid, 'deleted' => 0, 'privatereplyto' => 0])) {
+        $post = $DB->get_record('forum_posts', ['id' => $postid], 'id, userid, deleted, privatereplyto');
+        if ($post === false || $post->deleted) {
             return;
         }
-        foreach (self::get_active_languages($forumid) as $targetlang) {
+        $languages = $post->privatereplyto
+            ? self::get_private_reply_languages((int) $post->userid, (int) $post->privatereplyto, $forumid)
+            : self::get_active_languages($forumid);
+        foreach ($languages as $targetlang) {
             self::queue_single_translation($postid, $forumid, $targetlang);
         }
+    }
+
+    /**
+     * Target languages of the two participants of a private reply.
+     *
+     * Only participants who may see translations in the forum count.
+     *
+     * @param int $authorid    Author of the private reply.
+     * @param int $recipientid User the reply is addressed to (privatereplyto).
+     * @param int $forumid     Forum instance id.
+     * @return string[] Distinct, allowed target language codes.
+     */
+    public static function get_private_reply_languages(int $authorid, int $recipientid, int $forumid): array {
+        $cm = get_coursemodule_from_instance('forum', $forumid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
+        $context = \context_module::instance($cm->id);
+        $langs = [];
+        foreach (array_unique([$authorid, $recipientid]) as $userid) {
+            if (!has_capability('local/forumtranslation:viewtranslation', $context, $userid)) {
+                continue;
+            }
+            $lang = (string) get_user_preferences(self::PREF_TARGETLANG, '', $userid);
+            if ($lang !== '') {
+                $langs[] = $lang;
+            }
+        }
+        return array_values(array_intersect(array_unique($langs), self::get_allowed_languages()));
     }
 
     /**
@@ -282,15 +315,21 @@ class manager {
         // Forum and course are taken from the post itself, never from the task data,
         // so participant names are masked against the post's real course.
         $post = $DB->get_record_sql(
-            "SELECT p.id, p.message, p.deleted, p.privatereplyto, d.forum, d.course
+            "SELECT p.id, p.userid, p.message, p.deleted, p.privatereplyto, d.forum, d.course
                FROM {forum_posts} p
                JOIN {forum_discussions} d ON d.id = p.discussion
               WHERE p.id = :postid",
             ['postid' => $postid]
         );
-        if ($post === false || (int) $post->forum !== $forumid || $post->deleted || $post->privatereplyto) {
-            // Post was deleted in the meantime, does not belong to this forum or must not be
-            // translated (private reply); drop any pending cache row.
+        $translatable = $post !== false && (int) $post->forum === $forumid && !$post->deleted;
+        if ($translatable && $post->privatereplyto) {
+            // Participants may have changed their language since the task was queued.
+            $participantlangs = self::get_private_reply_languages((int) $post->userid, (int) $post->privatereplyto, $forumid);
+            $translatable = in_array($targetlang, $participantlangs, true);
+        }
+        if (!$translatable) {
+            // Post was deleted in the meantime, does not belong to this forum or is a private
+            // reply whose participants do not read this language; drop any pending cache row.
             $DB->delete_records('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang]);
             return;
         }
@@ -351,7 +390,8 @@ class manager {
      * Posts of a forum that have no cache entry for a target language yet
      * (AK-010.2: existing translations are reused).
      *
-     * Deleted posts and private replies are skipped (see queue_post_translations()).
+     * Deleted posts are skipped. Private replies are only included if
+     * their author or recipient reads this language (see queue_post_translations()).
      *
      * @param int    $forumid    Forum instance id.
      * @param string $targetlang Target language code.
@@ -364,9 +404,21 @@ class manager {
                   FROM {forum_posts} p
                   JOIN {forum_discussions} d ON d.id = p.discussion
              LEFT JOIN {local_forumtranslation_cache} c ON c.postid = p.id AND c.targetlang = :targetlang
-                 WHERE d.forum = :forumid AND c.id IS NULL AND p.deleted = 0 AND p.privatereplyto = 0
+                 WHERE d.forum = :forumid AND c.id IS NULL AND p.deleted = 0
+                       AND (p.privatereplyto = 0 OR EXISTS (
+                           SELECT 1
+                             FROM {user_preferences} up
+                            WHERE up.name = :pref AND up.value = :participantlang
+                                  AND (up.userid = p.userid OR up.userid = p.privatereplyto)
+                       ))
               ORDER BY p.id ASC";
-        $records = $DB->get_records_sql($sql, ['targetlang' => $targetlang, 'forumid' => $forumid], 0, $limit);
+        $params = [
+            'targetlang' => $targetlang,
+            'forumid' => $forumid,
+            'pref' => self::PREF_TARGETLANG,
+            'participantlang' => $targetlang,
+        ];
+        $records = $DB->get_records_sql($sql, $params, 0, $limit);
         return array_keys($records);
     }
 

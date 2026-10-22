@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_forumtranslation';
-$plugin->version   = 2026102202;
+$plugin->version   = 2026102203;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 501];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.6.4';
+$plugin->release   = '0.6.5';
