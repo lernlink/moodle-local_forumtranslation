@@ -85,6 +85,9 @@ if ($service === 'deepl') {
         'count' => $fmt($usage['count']),
         'limit' => $fmt($usage['limit']),
         'percent' => $usage['limit'] > 0 ? (int) round($usage['count'] / $usage['limit'] * 100) : 0,
+        'hasperiod' => $usage['periodstart'] !== null && $usage['periodend'] !== null,
+        'periodstart' => $usage['periodstart'] ? userdate($usage['periodstart'], get_string('strftimedate', 'langconfig')) : '',
+        'periodend' => $usage['periodend'] ? userdate($usage['periodend'], get_string('strftimedate', 'langconfig')) : '',
     ];
 } else {
     // Moodle 5.1+ has its own AI usage report; link to it when it exists.

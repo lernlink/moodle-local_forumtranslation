@@ -52,11 +52,18 @@
     <p class="mb-1">{{#str}} report_service, local_forumtranslation, {{servicename}} {{/str}}</p>
     {{#isdeepl}}
         {{#deeplusage}}
-            <p class="mb-1">{{#str}} report_usage_deepl, local_forumtranslation, { "count": "{{count}}", "limit": "{{limit}}", "percent": "{{percent}}" } {{/str}}</p>
-            <div class="progress mb-3" style="max-width: 32rem; height: 0.75rem;">
+            <p class="mb-1">
+                <strong>{{#str}} report_usage_deepl_period, local_forumtranslation, {{count}} {{/str}}</strong>
+                {{#hasperiod}}
+                    <span class="text-muted">{{#str}} report_usage_deepl_perioddates, local_forumtranslation, { "start": "{{periodstart}}", "end": "{{periodend}}" } {{/str}}</span>
+                {{/hasperiod}}
+            </p>
+            <p class="mb-1">{{#str}} report_usage_deepl_limit, local_forumtranslation, { "limit": "{{limit}}", "percent": "{{percent}}" } {{/str}}</p>
+            <div class="progress mb-2" style="max-width: 32rem; height: 0.75rem;">
                 <div class="progress-bar" role="progressbar" style="width: {{percent}}%;"
                      aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
+            <p class="small text-muted">{{#str}} report_usage_deepl_note, local_forumtranslation {{/str}}</p>
         {{/deeplusage}}
         {{^deeplusage}}
             <p class="text-muted">{{#str}} report_usage_deepl_unavailable, local_forumtranslation {{/str}}</p>

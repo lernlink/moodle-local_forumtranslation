@@ -145,7 +145,30 @@ final class translators_test extends \advanced_testcase {
             ->willReturn(json_encode(['character_count' => 180118, 'character_limit' => 1250000]));
         $curl->method('get_info')->willReturn(['http_code' => 200]);
 
-        $this->assertSame(['count' => 180118, 'limit' => 1250000], (new deepl_translator($curl))->get_usage());
+        // Free accounts report no period bounds.
+        $this->assertSame(
+            ['count' => 180118, 'limit' => 1250000, 'periodstart' => null, 'periodend' => null],
+            (new deepl_translator($curl))->get_usage()
+        );
+    }
+
+    public function test_deepl_usage_includes_the_period_bounds_of_pro_accounts(): void {
+        $this->resetAfterTest();
+        set_config('deeplapikey', 'prokey', 'local_forumtranslation');
+        $curl = $this->createMock(\curl::class);
+        $curl->method('get')->willReturn(json_encode([
+            'character_count' => 5216,
+            'character_limit' => 1000000,
+            'start_time' => '2026-09-30T00:00:00Z',
+            'end_time' => '2026-10-30T00:00:00Z',
+        ]));
+        $curl->method('get_info')->willReturn(['http_code' => 200]);
+
+        $usage = (new deepl_translator($curl))->get_usage();
+
+        $this->assertSame(5216, $usage['count']);
+        $this->assertSame(strtotime('2026-09-30T00:00:00Z'), $usage['periodstart']);
+        $this->assertSame(strtotime('2026-10-30T00:00:00Z'), $usage['periodend']);
     }
 
     public function test_deepl_usage_is_null_without_key_or_on_error(): void {

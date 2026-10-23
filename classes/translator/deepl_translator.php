@@ -102,8 +102,14 @@ class deepl_translator implements translator_interface {
     /**
      * Current usage of the configured DeepL account.
      *
-     * @return array{count: int, limit: int}|null Characters used and allowed in the
-     *         current billing period, null if there is no key or the request failed.
+     * DeepL only reports the current usage period; a lifetime total as shown in
+     * the DeepL account dashboard is not available through the API. API Pro
+     * accounts also report the start and end of the period.
+     *
+     * @return array{count: int, limit: int, periodstart: ?int, periodend: ?int}|null
+     *         Characters used and allowed in the current usage period and the period
+     *         bounds as timestamps (null when DeepL does not report them); null if
+     *         there is no key or the request failed.
      */
     public function get_usage(): ?array {
         global $CFG;
@@ -125,7 +131,13 @@ class deepl_translator implements translator_interface {
         if ($httpcode !== 200 || !is_array($data) || !isset($data['character_count'], $data['character_limit'])) {
             return null;
         }
-        return ['count' => (int) $data['character_count'], 'limit' => (int) $data['character_limit']];
+        $timestamp = fn(?string $iso): ?int => $iso ? (strtotime($iso) ?: null) : null;
+        return [
+            'count' => (int) $data['character_count'],
+            'limit' => (int) $data['character_limit'],
+            'periodstart' => $timestamp($data['start_time'] ?? null),
+            'periodend' => $timestamp($data['end_time'] ?? null),
+        ];
     }
 
     /**
