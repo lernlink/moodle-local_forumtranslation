@@ -39,11 +39,11 @@
 }}
 <div class="local-forumtranslation-languages" data-region="local-forumtranslation-languages" data-minimum="{{minimum}}">
     <input type="hidden" name="{{name}}" value="{{value}}" data-region="value">
-    <ul class="list-inline mb-2" data-region="active" aria-label="{{#str}} settings_languages_active, local_forumtranslation {{/str}}">
+    <div class="mb-2" data-region="active" role="group" aria-label="{{#str}} settings_languages_active, local_forumtranslation {{/str}}">
         {{#active}}
             {{> local_forumtranslation/admin_language_chip }}
         {{/active}}
-    </ul>
+    </div>
     <select id="{{id}}" class="custom-select form-select w-auto" data-action="add"
             aria-label="{{#str}} settings_languages_add, local_forumtranslation {{/str}}">
         <option value="">{{#str}} settings_languages_add, local_forumtranslation {{/str}}</option>

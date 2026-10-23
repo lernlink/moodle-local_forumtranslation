@@ -18,6 +18,7 @@
     @template local_forumtranslation/admin_language_chip
 
     One active target language in the languages admin setting, with its remove button.
+    Rendered inside the chip container of admin_languages and appended by the language_picker JS.
 
     Context variables required for this template:
     * code - internal language code
@@ -31,10 +32,9 @@
         "removelabel": "Remove German"
     }
 }}
-<li class="list-inline-item mb-1" data-region="chip" data-code="{{code}}">
-    <span class="badge bg-secondary text-white font-weight-normal fw-normal p-2 d-inline-flex align-items-center" style="font-size: 100%;">
-        <span data-region="name">{{name}}</span>
-        <button type="button" class="btn btn-link btn-sm p-0 ml-2 ms-2 text-white text-decoration-none"
-                data-action="remove" aria-label="{{removelabel}}" title="{{removelabel}}">&times;</button>
-    </span>
-</li>
+<span class="badge bg-secondary text-white font-weight-normal fw-normal p-2 mr-1 me-1 mb-1 d-inline-flex align-items-center"
+      style="font-size: 100%;" data-region="chip" data-code="{{code}}">
+    <span data-region="name">{{name}}</span>
+    <button type="button" class="btn btn-link btn-sm p-0 ml-2 ms-2 text-white text-decoration-none"
+            data-action="remove" aria-label="{{removelabel}}" title="{{removelabel}}">&times;</button>
+</span>
