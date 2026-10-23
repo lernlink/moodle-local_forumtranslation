@@ -118,10 +118,9 @@ final class statistics_test extends \advanced_testcase {
         set_config('service', 'coreai', 'local_forumtranslation');
         $this->assertNull(statistics::get_deepl_usage());
 
-        // DeepL without a key: unavailable, and the result is cached as such.
+        // DeepL without a key: nothing to ask DeepL, unavailable.
         set_config('service', 'deepl', 'local_forumtranslation');
         set_config('deeplapikey', '', 'local_forumtranslation');
         $this->assertNull(statistics::get_deepl_usage());
-        $this->assertSame(['unavailable' => true], \cache::make('local_forumtranslation', 'deeplusage')->get('usage'));
     }
 }

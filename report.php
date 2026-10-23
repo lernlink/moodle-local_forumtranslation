@@ -35,6 +35,8 @@ $PAGE->set_title(get_string('report', 'local_forumtranslation'));
 
 $service = get_config('local_forumtranslation', 'service') ?: 'coreai';
 $now = time();
+// Thousands separators as in the DeepL dashboard, localised like the rest of Moodle.
+$fmt = fn(int $n): string => number_format($n, 0, get_string('decsep', 'langconfig'), get_string('thousandssep', 'langconfig'));
 
 $periodstarts = [
     'report_period_24h' => $now - DAYSECS,
@@ -44,12 +46,12 @@ $periodstarts = [
 ];
 $periods = [];
 foreach ($periodstarts as $label => $since) {
-    $periods[] = ['label' => get_string($label, 'local_forumtranslation')] + statistics::get_summary($since);
+    $periods[] = ['label' => get_string($label, 'local_forumtranslation')] + array_map($fmt, statistics::get_summary($since));
 }
 
 $languages = [];
 foreach (statistics::get_by_language() as $code => $figures) {
-    $languages[] = ['code' => $code, 'name' => languages::get_name($code)] + $figures;
+    $languages[] = ['code' => $code, 'name' => languages::get_name($code)] + array_map($fmt, $figures);
 }
 
 $failures = [];
@@ -80,8 +82,8 @@ $context = [
 if ($service === 'deepl') {
     $usage = statistics::get_deepl_usage();
     $context['deeplusage'] = $usage === null ? null : [
-        'count' => $usage['count'],
-        'limit' => $usage['limit'],
+        'count' => $fmt($usage['count']),
+        'limit' => $fmt($usage['limit']),
         'percent' => $usage['limit'] > 0 ? (int) round($usage['count'] / $usage['limit'] * 100) : 0,
     ];
 } else {

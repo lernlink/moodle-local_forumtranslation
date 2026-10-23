@@ -38,11 +38,4 @@ $definitions = [
         'simplekeys' => true,
         'simpledata' => true,
     ],
-    // DeepL account usage shown in the translation report; refreshed every 10 minutes at most.
-    'deeplusage' => [
-        'mode' => cache_store::MODE_APPLICATION,
-        'simplekeys' => true,
-        'simpledata' => true,
-        'ttl' => 600,
-    ],
 ];

@@ -130,7 +130,11 @@ class statistics {
     }
 
     /**
-     * DeepL account usage, cached for ten minutes so the report does not query DeepL on every view.
+     * DeepL account usage, fetched live from DeepL on every call.
+     *
+     * The key may be used outside this Moodle as well, so the report must
+     * show DeepL's own current figure, never a cached or plugin-side one.
+     * One small request per report view is cheap.
      *
      * @return array{count: int, limit: int}|null Null if the service is not DeepL or usage is unavailable.
      */
@@ -138,13 +142,6 @@ class statistics {
         if (get_config('local_forumtranslation', 'service') !== 'deepl') {
             return null;
         }
-        $cache = \cache::make('local_forumtranslation', 'deeplusage');
-        $cached = $cache->get('usage');
-        if ($cached !== false) {
-            return $cached['unavailable'] ?? false ? null : $cached;
-        }
-        $usage = (new deepl_translator())->get_usage();
-        $cache->set('usage', $usage ?? ['unavailable' => true]);
-        return $usage;
+        return (new deepl_translator())->get_usage();
     }
 }
