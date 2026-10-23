@@ -20,6 +20,7 @@ use local_forumtranslation\anonymizer\anonymizer;
 use local_forumtranslation\anonymizer\masked_content;
 use local_forumtranslation\event\post_translated;
 use local_forumtranslation\event\translation_failed;
+use local_forumtranslation\local\languages;
 use local_forumtranslation\task\translate_post;
 use local_forumtranslation\task\translate_forum_backlog;
 use local_forumtranslation\translator\factory;
@@ -343,8 +344,8 @@ class manager {
             throw $e;
         }
 
-        // Source equals target: nothing to translate (AK-007.4).
-        if ($result->sourcelang === $targetlang) {
+        // Source equals target (ignoring regional variants): nothing to translate (AK-007.4).
+        if (languages::base($result->sourcelang) === languages::base($targetlang)) {
             self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED, ['sourcehash' => $sourcehash]);
             return;
         }
@@ -473,11 +474,8 @@ class manager {
      * @return string[] Allowed language codes.
      */
     public static function get_allowed_languages(): array {
-        $config = get_config('local_forumtranslation', 'languages');
-        if (empty($config)) {
-            return ['de', 'en', 'es', 'it', 'fr'];
-        }
-        return array_values(array_filter(explode(',', $config)));
+        $codes = languages::parse_list((string) get_config('local_forumtranslation', 'languages'));
+        return $codes ?: languages::DEFAULT_CODES;
     }
 
     /**

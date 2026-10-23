@@ -222,6 +222,30 @@ final class get_translations_test extends \advanced_testcase {
         $this->get_translations($this->forum, range(1, get_translations::MAX_POSTIDS + 1));
     }
 
+    public function test_regional_variant_codes_survive_return_value_cleaning(): void {
+        global $DB;
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $reader = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        set_user_preference(manager::PREF_TARGETLANG, 'en-us', $reader->id);
+        $postid = $this->create_discussion($this->forum, $author);
+        $DB->insert_record('local_forumtranslation_cache', (object) [
+            'postid' => $postid,
+            'sourcelang' => 'de',
+            'targetlang' => 'en-us',
+            'translation' => '<p>Hello</p>',
+            'service' => 'deepl',
+            'status' => manager::STATUS_DONE,
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        $this->setUser($reader);
+        $result = $this->get_translations($this->forum, [$postid]);
+
+        $this->assertCount(1, $result);
+        $this->assertSame('en-us', $result[0]['targetlang']);
+    }
+
     public function test_deleted_posts_are_not_returned(): void {
         global $DB;
         $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');

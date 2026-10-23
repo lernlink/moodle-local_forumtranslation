@@ -73,27 +73,15 @@ if ($hassiteconfig) {
         0
     ));
 
-    // US-003 / AK-003.1: supported target languages.
-    $settings->add(new admin_setting_configmulticheckbox(
-        'local_forumtranslation/languages',
-        get_string('settings_languages', 'local_forumtranslation'),
-        get_string('settings_languages_desc', 'local_forumtranslation'),
-        ['de' => 1, 'en' => 1, 'es' => 1, 'it' => 1, 'fr' => 1],
-        [
-            'de' => get_string('lang_de', 'local_forumtranslation'),
-            'en' => get_string('lang_en', 'local_forumtranslation'),
-            'es' => get_string('lang_es', 'local_forumtranslation'),
-            'it' => get_string('lang_it', 'local_forumtranslation'),
-            'fr' => get_string('lang_fr', 'local_forumtranslation'),
-        ]
-    ));
+    // US-003 / AK-003.1: active target languages (chips + add dropdown, any DeepL target language).
+    $settings->add(new \local_forumtranslation\admin\setting_languages());
 
     // US-011 / AK-011.4: show the hint above the discussion list.
     $settings->add(new admin_setting_configcheckbox(
         'local_forumtranslation/showhint',
         get_string('settings_showhint', 'local_forumtranslation'),
         get_string('settings_showhint_desc', 'local_forumtranslation'),
-        1
+        0
     ));
 
     // US-016 / AK-016.5: batch size per task runner iteration.

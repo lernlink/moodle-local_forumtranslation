@@ -39,7 +39,7 @@ class set_target_language extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'cmid' => new external_value(PARAM_INT, 'Course module id of the forum'),
-            'targetlang' => new external_value(PARAM_ALPHA, 'Target language code, empty for no translation'),
+            'targetlang' => new external_value(PARAM_ALPHANUMEXT, 'Target language code (e.g. de, en-us), empty to disable'),
         ]);
     }
 

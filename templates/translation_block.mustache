@@ -8,17 +8,19 @@
 
     Moodle is distributed in the hope that it will be useful,
     but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 }}
 {{!
     @template local_forumtranslation/translation_block
 
     Translation block rendered below a forum post (US-008).
-    States: done (translation shown), pending (spinner), failed (retry).
+    States: done (translation shown, original hidden), pending (spinner), failed (retry).
+    While the original is shown instead, the JS reduces the block to its caption line
+    (no frame) and swaps the caption to "Translation available".
 
     Context variables required for this template:
     * postid - forum post id
@@ -38,14 +40,15 @@
 }}
 <div class="local-forumtranslation-block border rounded p-2 mt-2"
      data-region="local-forumtranslation-block" data-postid="{{postid}}" data-status="{{status}}"
-     aria-live="polite">
+     data-showing="translation" aria-live="polite">
     {{#done}}
-        <div class="small text-muted mb-1">
-            {{fromto}} –
-            <a href="#" data-action="local-forumtranslation-toggle" role="button"
-               aria-label="{{#str}} showoriginal, local_forumtranslation {{/str}}">
+        <div class="small text-muted mb-1" data-region="caption">
+            <span data-region="caption-translation">{{fromto}}</span>
+            <span data-region="caption-original" hidden>{{#str}} translationavailable, local_forumtranslation {{/str}}</span>
+            –
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-action="local-forumtranslation-toggle">
                 {{#str}} showoriginal, local_forumtranslation {{/str}}
-            </a>
+            </button>
         </div>
         <div class="local-forumtranslation-text" lang="{{targetlang}}" data-region="translation-text">
             {{{translation}}}
@@ -60,9 +63,9 @@
     {{#failed}}
         <div class="small text-muted">
             {{#str}} translationunavailable, local_forumtranslation {{/str}}
-            <a href="#" data-action="local-forumtranslation-retry" role="button">
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-action="local-forumtranslation-retry">
                 {{#str}} retrytranslation, local_forumtranslation {{/str}}
-            </a>
+            </button>
         </div>
     {{/failed}}
 </div>

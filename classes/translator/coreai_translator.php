@@ -101,8 +101,9 @@ class coreai_translator implements translator_interface {
      */
     private static function build_prompt(string $html, string $targetlang): string {
         return 'You are a professional translator for an online learning platform. '
-            . 'Detect the source language of the HTML content below and translate it into the language '
-            . 'with ISO 639-1 code "' . $targetlang . '". '
+            . 'Detect the source language of the HTML content below and translate it into '
+            . \local_forumtranslation\local\languages::get_name($targetlang, 'en')
+            . ' (language code "' . $targetlang . '"). '
             . 'Preserve all HTML tags and attributes exactly. '
             . 'Never translate, alter or remove placeholder tokens of the form {{PII_<type>_<hash>}} '
             . '(for example {{PII_email_9a6031918844c040b59ab343a88341ff}}) or the <span translate="no"> '

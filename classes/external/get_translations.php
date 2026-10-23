@@ -152,8 +152,8 @@ class get_translations extends external_api {
             new external_single_structure([
                 'postid' => new external_value(PARAM_INT, 'Forum post id'),
                 'status' => new external_value(PARAM_INT, '0 pending, 1 done, 2 failed, 3 not needed'),
-                'sourcelang' => new external_value(PARAM_ALPHA, 'Detected source language', VALUE_OPTIONAL),
-                'targetlang' => new external_value(PARAM_ALPHA, 'Target language'),
+                'sourcelang' => new external_value(PARAM_ALPHANUMEXT, 'Detected source language', VALUE_OPTIONAL),
+                'targetlang' => new external_value(PARAM_ALPHANUMEXT, 'Target language (e.g. de, en-us)'),
                 'translation' => new external_value(PARAM_RAW, 'Translated HTML, cleaned with format_text()', VALUE_OPTIONAL),
             ])
         );

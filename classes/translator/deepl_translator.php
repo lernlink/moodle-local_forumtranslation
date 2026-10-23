@@ -114,14 +114,11 @@ class deepl_translator implements translator_interface {
     /**
      * Map an internal language code to the DeepL target language code.
      *
-     * @param string $lang Internal language code (de, en, es, it, fr).
+     * @param string $lang Internal language code, see languages::CATALOGUE.
      * @return string DeepL target_lang value.
      */
     private static function map_target_lang(string $lang): string {
-        return match ($lang) {
-            'en' => 'EN-GB',
-            default => strtoupper($lang),
-        };
+        return \local_forumtranslation\local\languages::deepl_target($lang);
     }
 
     /**

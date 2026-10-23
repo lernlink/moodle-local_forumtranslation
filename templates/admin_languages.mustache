@@ -1,0 +1,57 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_forumtranslation/admin_languages
+
+    Admin setting: active target languages as removable chips plus a dropdown to add more.
+
+    Context variables required for this template:
+    * id - id of the add dropdown (the setting id, so the setting label points at it)
+    * name - name of the hidden value field
+    * value - comma-separated active codes
+    * active - array of {code, name, removelabel}
+    * options - array of {code, name} not active yet, sorted by name
+    * minimum - minimum number of active languages
+
+    Example context (json):
+    {
+        "id": "id_s_local_forumtranslation_languages",
+        "name": "s_local_forumtranslation_languages",
+        "value": "de,en",
+        "active": [{"code": "de", "name": "German", "removelabel": "Remove German"}],
+        "options": [{"code": "uk", "name": "Ukrainian"}],
+        "minimum": 2
+    }
+}}
+<div class="local-forumtranslation-languages" data-region="local-forumtranslation-languages" data-minimum="{{minimum}}">
+    <input type="hidden" name="{{name}}" value="{{value}}" data-region="value">
+    <ul class="list-inline mb-2" data-region="active" aria-label="{{#str}} settings_languages_active, local_forumtranslation {{/str}}">
+        {{#active}}
+            {{> local_forumtranslation/admin_language_chip }}
+        {{/active}}
+    </ul>
+    <select id="{{id}}" class="custom-select form-select w-auto" data-action="add"
+            aria-label="{{#str}} settings_languages_add, local_forumtranslation {{/str}}">
+        <option value="">{{#str}} settings_languages_add, local_forumtranslation {{/str}}</option>
+        {{#options}}
+            <option value="{{code}}">{{name}}</option>
+        {{/options}}
+    </select>
+    <div class="text-danger small mt-1" data-region="warning" role="alert" hidden>
+        {{#str}} settings_languages_minimum, local_forumtranslation, {{minimum}} {{/str}}
+    </div>
+</div>

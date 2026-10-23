@@ -311,6 +311,19 @@ final class manager_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid]));
     }
 
+    public function test_process_translation_marks_notneeded_for_regional_variant_of_source(): void {
+        global $DB;
+        $postid = $this->create_post('Hello there');
+        // DeepL reports the detected source language without a region ('en'); the target is 'en-us'.
+        $fake = new fake_translator('en');
+        factory::phpunit_set_translator($fake);
+
+        manager::process_translation($postid, $this->forum->id, 'en-us');
+
+        $row = $DB->get_record('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => 'en-us']);
+        $this->assertSame(manager::STATUS_NOTNEEDED, (int) $row->status);
+    }
+
     public function test_process_translation_marks_notneeded_when_source_equals_target(): void {
         global $DB;
         $postid = $this->create_post('Bonjour');

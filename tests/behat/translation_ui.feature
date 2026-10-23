@@ -40,10 +40,10 @@ Feature: Reading forum posts in my target language
     Then I should see "Hello everyone"
     And I should see "Automatically translated from German to English"
     And I should not see "Hallo zusammen"
-    And I click on "Show original" "link"
+    And I click on "Show original" "button"
     And I should see "Hallo zusammen"
     And I should not see "Hello everyone"
-    And I click on "Show translation" "link"
+    And I click on "Show translation" "button"
     And I should see "Hello everyone"
     And I should not see "Hallo zusammen"
 

@@ -59,11 +59,7 @@ class hook_callbacks {
 
         $languages = [];
         foreach (manager::get_allowed_languages() as $code) {
-            $stringid = 'lang_' . $code;
-            $name = get_string_manager()->string_exists($stringid, 'local_forumtranslation')
-                ? get_string($stringid, 'local_forumtranslation')
-                : strtoupper($code);
-            $languages[] = ['code' => $code, 'name' => $name];
+            $languages[] = ['code' => $code, 'name' => \local_forumtranslation\local\languages::get_name($code)];
         }
 
         $PAGE->requires->js_call_amd('local_forumtranslation/forum_ui', 'init', [[

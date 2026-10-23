@@ -2,8 +2,10 @@
 
 Automatic, per-forum AI translation of forum posts for Moodle 4.5+.
 Trainers enable translation per forum; each participant picks an
-individual target language (DE, EN, ES, IT, FR). Posts not written in
-that language are translated asynchronously via ad-hoc tasks and cached.
+individual target language. German, English, Spanish, Italian and French
+are active by default; administrators can activate any other DeepL target
+language in the plugin settings. Posts not written in the chosen language
+are translated asynchronously via ad-hoc tasks and cached.
 
 Developed by lern.link GmbH (Moodle Premium Partner).
 

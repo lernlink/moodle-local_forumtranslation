@@ -77,6 +77,53 @@ const collectPostIds = () =>
         .filter((id) => id > 0);
 
 /**
+ * Announce a message to assistive technology via the live status region.
+ *
+ * @param {Promise<String>|String} message The message, or a promise of it.
+ * @returns {Promise<void>}
+ */
+const announce = async(message) => {
+    const region = document.querySelector('[data-region="local-forumtranslation-status"]');
+    if (!region) {
+        return;
+    }
+    const text = await message;
+    region.textContent = '';
+    window.setTimeout(() => {
+        region.textContent = text;
+    }, 50);
+};
+
+/** @var {Number|null} Timer collapsing several resolved posts into one announcement. */
+let updatedTimer = null;
+
+/**
+ * Announce "translations updated" once, even if several posts resolve at the same time.
+ */
+const announceUpdated = () => {
+    window.clearTimeout(updatedTimer);
+    updatedTimer = window.setTimeout(() => announce(getString('status_updated', COMPONENT)), 500);
+};
+
+/**
+ * Frame the block while it shows the translation; reduce it to its caption line while the original is shown.
+ *
+ * @param {HTMLElement} block The translation block.
+ * @param {Boolean} framed Whether the translation is shown.
+ */
+const setBlockStyle = (block, framed) => {
+    ['border', 'rounded', 'p-2'].forEach((cls) => block.classList.toggle(cls, framed));
+    const captionTranslation = block.querySelector('[data-region="caption-translation"]');
+    const captionOriginal = block.querySelector('[data-region="caption-original"]');
+    if (captionTranslation) {
+        captionTranslation.hidden = !framed;
+    }
+    if (captionOriginal) {
+        captionOriginal.hidden = framed;
+    }
+};
+
+/**
  * Initialise the translation UI on a forum page.
  *
  * @param {Object} config Page config from hook_callbacks.
@@ -103,7 +150,12 @@ export const init = async(config) => {
         showtranslation: await getString('showtranslation', COMPONENT),
     };
 
-    const poller = new Poller(config.cmid, (item) => renderBlock(item, config, langName));
+    const poller = new Poller(config.cmid, async(item) => {
+        await renderBlock(item, config, langName);
+        if (item.status !== STATUS_PENDING) {
+            announceUpdated();
+        }
+    });
 
     await renderSelector(config, poller, langName);
     bindGlobalHandlers(config, poller, langName, strings);
@@ -184,6 +236,9 @@ const onLanguageChange = async(select, config, poller, langName) => {
     poller.stop();
     resetBlocks();
     await updateHint(config, langName);
+    announce(targetlang
+        ? getString('status_targetlang', COMPONENT, langName(targetlang))
+        : getString('status_notranslation', COMPONENT));
     if (targetlang) {
         await loadTranslations(config, poller, langName);
     }
@@ -400,25 +455,16 @@ const onToggle = (link, strings) => {
     const text = block.querySelector('[data-region="translation-text"]');
     const showingTranslation = block.dataset.showing !== 'original';
 
-    if (showingTranslation) {
-        if (content) {
-            content.hidden = false;
-        }
-        if (text) {
-            text.hidden = true;
-        }
-        link.textContent = strings.showtranslation;
-        block.dataset.showing = 'original';
-    } else {
-        if (content) {
-            content.hidden = true;
-        }
-        if (text) {
-            text.hidden = false;
-        }
-        link.textContent = strings.showoriginal;
-        block.dataset.showing = 'translation';
+    const showOriginalNow = showingTranslation;
+    if (content) {
+        content.hidden = !showOriginalNow;
     }
+    if (text) {
+        text.hidden = showOriginalNow;
+    }
+    link.textContent = showOriginalNow ? strings.showtranslation : strings.showoriginal;
+    block.dataset.showing = showOriginalNow ? 'original' : 'translation';
+    setBlockStyle(block, !showOriginalNow);
 };
 
 /**
