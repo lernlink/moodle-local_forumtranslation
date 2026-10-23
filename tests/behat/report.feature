@@ -32,7 +32,7 @@ Feature: Translation report for administrators
       | deeplapikey |       | local_forumtranslation |
     And I log in as "admin"
     When I navigate to "Plugins > Local plugins > Translation report" in site administration
-    Then I should see "Translation service: DeepL Pro"
+    Then I should see "Translation service: DeepL (API Pro or Free)"
     And I should see "DeepL usage could not be retrieved"
     And I should see "Last 24 hours"
     And I should see "By target language (all time)"
