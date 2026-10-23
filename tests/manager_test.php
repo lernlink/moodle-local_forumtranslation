@@ -154,7 +154,37 @@ final class manager_test extends \advanced_testcase {
         $privatereply = $this->create_private_reply($firstpost);
 
         // Private replies are part of the backlog like any other post.
-        $this->assertSame([$firstpost, $privatereply], manager::get_untranslated_posts($this->forum->id, 'es', 10));
+        $this->assertEqualsCanonicalizing([$firstpost, $privatereply], manager::get_untranslated_posts($this->forum->id, 'es', 10));
+    }
+
+    public function test_get_untranslated_posts_honours_the_backlog_limit_newest_first(): void {
+        global $DB;
+        $posts = [];
+        foreach (['eins', 'zwei', 'drei', 'vier'] as $i => $message) {
+            $posts[] = $postid = $this->create_post($message);
+            // Distinct creation times, oldest first.
+            $DB->set_field('forum_posts', 'created', 1000000 + $i * 60, ['id' => $postid]);
+        }
+
+        set_config('backlogmaxposts', 2, 'local_forumtranslation');
+        $this->assertSame([$posts[3], $posts[2]], manager::get_untranslated_posts($this->forum->id, 'fr', 10));
+        // The batch limit applies within the window.
+        $this->assertSame([$posts[3]], manager::get_untranslated_posts($this->forum->id, 'fr', 1));
+
+        set_config('backlogmaxposts', 0, 'local_forumtranslation');
+        $all = manager::get_untranslated_posts($this->forum->id, 'fr', 10);
+        $this->assertSame([$posts[3], $posts[2], $posts[1], $posts[0]], $all);
+    }
+
+    public function test_process_translation_records_sent_characters(): void {
+        global $DB;
+        $postid = $this->create_post('<p>Guten Morgen zusammen</p>');
+        factory::phpunit_set_translator(new fake_translator('de'));
+
+        manager::process_translation($postid, $this->forum->id, 'fr');
+
+        $row = $DB->get_record('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => 'fr']);
+        $this->assertSame(\core_text::strlen('<p>Guten Morgen zusammen</p>'), (int) $row->chars);
     }
 
     public function test_private_replies_are_queued_for_all_active_languages(): void {

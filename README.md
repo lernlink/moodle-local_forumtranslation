@@ -1,49 +1,131 @@
 # Automatic forum translation (local_forumtranslation)
 
-Automatic, per-forum AI translation of forum posts for Moodle 4.5+.
+Automatic, per-forum machine translation of forum posts for Moodle 4.5+.
 Trainers enable translation per forum; each participant picks an
-individual target language. German, English, Spanish, Italian and French
-are active by default; administrators can activate any other DeepL target
-language in the plugin settings. Posts not written in the chosen language
-are translated asynchronously via ad-hoc tasks and cached.
+individual target language. Posts not written in that language are
+translated in the background by ad-hoc tasks, cached and shown in place
+of the original, with a switch back to the original text.
 
 Developed by lern.link GmbH (Moodle Premium Partner).
 
 ## Features
 
 - Per-forum activation by trainers, global default by admins
-- Individual target language per user (global user preference)
-- Two backends: the Moodle AI subsystem (`core_ai`, uses whichever AI
-  provider the site has configured, e.g. OpenAI, Azure OpenAI, Ollama)
-  and DeepL Pro
+- Individual target language per participant (site-wide user preference)
+- Two backends: the Moodle AI subsystem (`core_ai`, any enabled AI
+  provider such as OpenAI, Azure OpenAI, Gemini, Ollama) and DeepL (Pro
+  or Free API)
+- Target languages: German, English, Spanish, Italian and French are
+  active by default; any other DeepL target language (about 100,
+  including regional variants such as en-us, pt-br, zh-hant) can be
+  activated in the plugin settings
 - Automatic source language detection
-- Pseudonymisation of personal data (e-mail, phone, IBAN, participant
-  names) before content is sent to external services
-- Translation cache (multiple target languages per post)
-- One-time info dialog, hint banner, original/translation toggle
-- WCAG 2.1 AA accessible UI
-- GDPR: privacy notice, request logging, cache purge, Privacy API
+- Pseudonymisation of personal data (e-mail, phone, IBAN, IP addresses,
+  external URLs, participant names) before content is sent to the
+  external service; restored after translation
+- Translation cache per post and language; edited posts are translated
+  again, unchanged content never twice
+- Cost control: retroactive translation limited to the newest posts of a
+  forum, translation report with service usage and statistics
+- One-time info dialog, optional hint banner, original/translation
+  toggle, keyboard and screen-reader support
+- GDPR: privacy notice, Privacy API (export and deletion of translations
+  with the author's data), translations deleted with their posts, forums
+  and courses, request logging via Moodle events, cache purge
 
 ## Requirements
 
-- Moodle 4.5+ (tested up to 5.1)
+- Moodle 4.5 or 5.1 (tested with both; see `version.php`)
 - PHP 8.2+ (PHP 8.1 is end-of-life and no longer receives security fixes)
-- For the Moodle AI subsystem backend: an enabled AI provider that
-  supports the "Generate text" action
-- For DeepL: a DeepL Pro API key
+- **Cron running at least every minute.** Translations are performed by
+  ad-hoc tasks. The forum page polls for finished translations for up to
+  five minutes after a participant picks a language; with a slower cron
+  the pending state remains until the page is reloaded.
+- For the Moodle AI subsystem backend: an enabled AI provider instance
+  that supports the "Generate text" action
+- For DeepL: a DeepL API key (keys ending in `:fx` use the Free API
+  endpoint automatically)
 
 ## Installation
 
-1. Copy this directory to `local/forumtranslation` in your Moodle root.
+1. Copy this directory to `local/forumtranslation` in your Moodle root
+   (or add it as a git submodule).
 2. Visit Site administration → Notifications to install.
 3. Configure the plugin under Site administration → Plugins → Local
    plugins → Automatic forum translation.
 
+## Configuration
+
+### Translation service
+
+- **Moodle AI subsystem**: uses whichever provider instance the site has
+  enabled for "Generate text". Choose a model that reliably returns the
+  requested JSON and keeps HTML intact; lightweight "lite" models proved
+  unreliable. Note that the AI subsystem does not apply a timeout to
+  provider requests: a provider that stops responding blocks the task
+  runner until the request returns. Model availability, quotas and
+  latency are governed by the provider account.
+- **DeepL**: direct API calls with the configured key. DeepL preserves
+  HTML (`tag_handling=html`) and honours the `translate="no"` markers the
+  plugin uses for pseudonymisation placeholders.
+
+### Target languages
+
+Active languages are managed as chips in the settings; add a language
+from the dropdown and remove one with its ×. At least two languages must
+stay active. The order of the chips is the order participants see.
+
+### Cost control
+
+- **Posts translated retroactively per forum** (default 200): when a
+  participant chooses a language, only the newest N posts of the forum
+  are translated into it. New posts are always translated for all
+  languages chosen by participants of the forum. Set 0 to translate the
+  whole forum.
+- **Translation report** (Site administration → Plugins → Local plugins →
+  Translation report): DeepL characters used in the current billing
+  period (from the DeepL usage API), translations and characters sent per
+  period and per language, queued tasks and the most recent failures with
+  links to the posts. With the AI subsystem backend the report links to
+  Moodle's own AI usage report.
+- Each translation is one request per post and language. DeepL bills per
+  character of the pseudonymised source text, including requests that
+  find the post already in the target language.
+
+### Logging and retention
+
+With **Log translation requests** enabled (default), the plugin triggers
+the events `\local_forumtranslation\event\post_translated` and
+`\local_forumtranslation\event\translation_failed` for every request.
+The events contain the post, discussion and author ids, the languages
+and the service name, never the post content. They are stored by the
+site's log stores and are removed by the standard log retention (Site
+administration → Plugins → Logging → Standard log → *Keep logs for*),
+so no plugin-specific cleanup is needed. Translations themselves stay in
+the cache until the post is deleted or the cache is purged; they are
+covered by the Privacy API.
+
+### Pseudonymisation
+
+Enabled by default. Personal data in posts is replaced by placeholder
+tokens before the text leaves the site and restored afterwards. Last
+names of course participants are matched case-sensitively, so a
+participant called "Koch" also masks the common noun in a post; disable
+the "Course participant names" category if this is a problem for your
+courses.
+
+## Limitations
+
+- Web interface only; the Moodle mobile app shows the original posts.
+- Translations are not included in course backups; they are created again
+  after a restore.
+- Translations appear on the forum pages (discussion list and
+  discussions), not on the course page of the social format or in
+  dashboard blocks.
+
 ## Documentation
 
-See [docs/user-stories.md](docs/user-stories.md) for the full
-requirements specification (German).
-
-## License
-
-GNU GPL v3 or later — see <https://www.gnu.org/licenses/>.
+See [docs/user-stories.md](docs/user-stories.md) for the requirements
+specification (German) and
+[docs/technical-specification.md](docs/technical-specification.md) for
+the technical specification (German).

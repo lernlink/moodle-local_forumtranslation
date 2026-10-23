@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/forumtranslation/db" VERSION="2026102207" COMMENT="XMLDB file for local_forumtranslation"
+<XMLDB PATH="local/forumtranslation/db" VERSION="2026102301" COMMENT="XMLDB file for local_forumtranslation"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -25,6 +25,7 @@
         <FIELD NAME="translation" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Translated HTML content"/>
         <FIELD NAME="service" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="Backend used: coreai or deepl"/>
         <FIELD NAME="sourcehash" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="SHA-1 of the post message the translation was made from"/>
+        <FIELD NAME="chars" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Characters sent to the translation service for this row (after pseudonymisation)"/>
         <FIELD NAME="status" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 pending, 1 done, 2 failed, 3 notneeded"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

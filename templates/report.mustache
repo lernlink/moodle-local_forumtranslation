@@ -1,0 +1,156 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_forumtranslation/report
+
+    Admin translation report: service usage, statistics per period and language, queued tasks, recent failures.
+
+    Context variables required for this template:
+    * servicename - name of the configured backend
+    * isdeepl, iscoreai - which backend is configured
+    * deeplusage - {count, limit, percent} or null when unavailable (DeepL only)
+    * aiusageurl - URL of Moodle's AI usage report or null (Moodle AI subsystem only)
+    * periods - array of {label, done, failed, notneeded, chars}
+    * languages, haslanguages - array of {code, name, done, failed, chars}
+    * queuedtasks - number of queued translation tasks
+    * failures, hasfailures - array of {subject, forumname, url, language, time}
+    * purgeurl, settingsurl - links
+
+    Example context (json):
+    {
+        "servicename": "DeepL Pro",
+        "isdeepl": true,
+        "iscoreai": false,
+        "deeplusage": {"count": 180118, "limit": 1250000, "percent": 14},
+        "aiusageurl": null,
+        "periods": [{"label": "Last 24 hours", "done": 12, "failed": 1, "notneeded": 3, "chars": 15400}],
+        "languages": [{"code": "en", "name": "English", "done": 12, "failed": 1, "chars": 15400}],
+        "haslanguages": true,
+        "queuedtasks": 2,
+        "failures": [{"subject": "Re: Welcome", "forumname": "News", "url": "#", "language": "English", "time": "23 October 2026, 1:00 PM"}],
+        "hasfailures": true,
+        "purgeurl": "#",
+        "settingsurl": "#"
+    }
+}}
+<div class="local-forumtranslation-report">
+    <h3 class="h4 mt-3">{{#str}} report_usage_heading, local_forumtranslation {{/str}}</h3>
+    <p class="mb-1">{{#str}} report_service, local_forumtranslation, {{servicename}} {{/str}}</p>
+    {{#isdeepl}}
+        {{#deeplusage}}
+            <p class="mb-1">{{#str}} report_usage_deepl, local_forumtranslation, { "count": "{{count}}", "limit": "{{limit}}", "percent": "{{percent}}" } {{/str}}</p>
+            <div class="progress mb-3" style="max-width: 32rem; height: 0.75rem;">
+                <div class="progress-bar" role="progressbar" style="width: {{percent}}%;"
+                     aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+        {{/deeplusage}}
+        {{^deeplusage}}
+            <p class="text-muted">{{#str}} report_usage_deepl_unavailable, local_forumtranslation {{/str}}</p>
+        {{/deeplusage}}
+    {{/isdeepl}}
+    {{#iscoreai}}
+        <p class="text-muted">
+            {{#str}} report_usage_coreai, local_forumtranslation {{/str}}
+            {{#aiusageurl}}
+                <a href="{{aiusageurl}}">{{#str}} report_usage_coreai_link, local_forumtranslation {{/str}}</a>
+            {{/aiusageurl}}
+        </p>
+    {{/iscoreai}}
+
+    <h3 class="h4 mt-4">{{#str}} report_summary_heading, local_forumtranslation {{/str}}</h3>
+    <table class="table table-sm generaltable" style="max-width: 48rem;">
+        <thead>
+            <tr>
+                <th scope="col">{{#str}} report_period, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-right text-end">{{#str}} report_col_done, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-right text-end">{{#str}} report_col_notneeded, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-right text-end">{{#str}} report_col_failed, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-right text-end">{{#str}} report_col_chars, local_forumtranslation {{/str}}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{#periods}}
+                <tr>
+                    <th scope="row">{{label}}</th>
+                    <td class="text-right text-end">{{done}}</td>
+                    <td class="text-right text-end">{{notneeded}}</td>
+                    <td class="text-right text-end">{{failed}}</td>
+                    <td class="text-right text-end">{{chars}}</td>
+                </tr>
+            {{/periods}}
+        </tbody>
+    </table>
+    <p class="small text-muted">{{#str}} report_chars_hint, local_forumtranslation {{/str}}</p>
+    <p>{{#str}} report_queued, local_forumtranslation, {{queuedtasks}} {{/str}}</p>
+
+    {{#haslanguages}}
+        <h3 class="h4 mt-4">{{#str}} report_bylanguage_heading, local_forumtranslation {{/str}}</h3>
+        <table class="table table-sm generaltable" style="max-width: 48rem;">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} report_col_language, local_forumtranslation {{/str}}</th>
+                    <th scope="col" class="text-right text-end">{{#str}} report_col_done, local_forumtranslation {{/str}}</th>
+                    <th scope="col" class="text-right text-end">{{#str}} report_col_failed, local_forumtranslation {{/str}}</th>
+                    <th scope="col" class="text-right text-end">{{#str}} report_col_chars, local_forumtranslation {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#languages}}
+                    <tr>
+                        <th scope="row">{{name}} <span class="text-muted small">({{code}})</span></th>
+                        <td class="text-right text-end">{{done}}</td>
+                        <td class="text-right text-end">{{failed}}</td>
+                        <td class="text-right text-end">{{chars}}</td>
+                    </tr>
+                {{/languages}}
+            </tbody>
+        </table>
+    {{/haslanguages}}
+
+    <h3 class="h4 mt-4">{{#str}} report_failures_heading, local_forumtranslation {{/str}}</h3>
+    {{#hasfailures}}
+        <table class="table table-sm generaltable" style="max-width: 64rem;">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} report_col_post, local_forumtranslation {{/str}}</th>
+                    <th scope="col">{{#str}} report_col_forum, local_forumtranslation {{/str}}</th>
+                    <th scope="col">{{#str}} report_col_language, local_forumtranslation {{/str}}</th>
+                    <th scope="col">{{#str}} report_col_time, local_forumtranslation {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#failures}}
+                    <tr>
+                        <td><a href="{{url}}">{{subject}}</a></td>
+                        <td>{{forumname}}</td>
+                        <td>{{language}}</td>
+                        <td>{{time}}</td>
+                    </tr>
+                {{/failures}}
+            </tbody>
+        </table>
+    {{/hasfailures}}
+    {{^hasfailures}}
+        <p class="text-muted">{{#str}} report_failures_none, local_forumtranslation {{/str}}</p>
+    {{/hasfailures}}
+    <p class="small text-muted">{{#str}} report_failures_hint, local_forumtranslation {{/str}}</p>
+
+    <p class="mt-4">
+        <a href="{{settingsurl}}">{{#str}} report_link_settings, local_forumtranslation {{/str}}</a> ·
+        <a href="{{purgeurl}}">{{#str}} settings_purgecache_link, local_forumtranslation {{/str}}</a>
+    </p>
+</div>

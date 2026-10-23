@@ -28,6 +28,14 @@ if ($hassiteconfig) {
     $settings = new admin_settingpage('local_forumtranslation', get_string('pluginname', 'local_forumtranslation'));
     $ADMIN->add('localplugins', $settings);
 
+    // Translation report: service usage, statistics and recent failures.
+    $ADMIN->add('localplugins', new admin_externalpage(
+        'local_forumtranslation_report',
+        get_string('report', 'local_forumtranslation'),
+        new moodle_url('/local/forumtranslation/report.php'),
+        'moodle/site:config'
+    ));
+
     // Hidden page behind the purge link below; admin_externalpage_setup() needs an external page.
     $ADMIN->add('localplugins', new admin_externalpage(
         'local_forumtranslation_purgecache',
@@ -93,6 +101,15 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Cost control: newest posts per forum translated retroactively when a participant picks a language (0 = all).
+    $settings->add(new admin_setting_configtext(
+        'local_forumtranslation/backlogmaxposts',
+        get_string('settings_backlogmaxposts', 'local_forumtranslation'),
+        get_string('settings_backlogmaxposts_desc', 'local_forumtranslation'),
+        200,
+        PARAM_INT
+    ));
+
     // US-017 / AK-017.3: toggle translation request logging.
     $settings->add(new admin_setting_configcheckbox(
         'local_forumtranslation/enablelogging',
@@ -138,6 +155,15 @@ if ($hassiteconfig) {
         html_writer::link(
             new moodle_url('/local/forumtranslation/purgecache.php'),
             get_string('settings_purgecache_link', 'local_forumtranslation')
+        )
+    ));
+
+    $settings->add(new admin_setting_description(
+        'local_forumtranslation/reportlink',
+        get_string('report', 'local_forumtranslation'),
+        html_writer::link(
+            new moodle_url('/local/forumtranslation/report.php'),
+            get_string('settings_report_link', 'local_forumtranslation')
         )
     ));
 }

@@ -100,6 +100,35 @@ class deepl_translator implements translator_interface {
     }
 
     /**
+     * Current usage of the configured DeepL account.
+     *
+     * @return array{count: int, limit: int}|null Characters used and allowed in the
+     *         current billing period, null if there is no key or the request failed.
+     */
+    public function get_usage(): ?array {
+        global $CFG;
+
+        $apikey = (string) get_config('local_forumtranslation', 'deeplapikey');
+        if ($apikey === '') {
+            return null;
+        }
+
+        require_once($CFG->libdir . '/filelib.php');
+
+        $curl = $this->curl ?? new \curl();
+        $curl->setHeader('Authorization: DeepL-Auth-Key ' . $apikey);
+        $endpoint = str_replace('/translate', '/usage', self::endpoint_for_key($apikey));
+        $response = $curl->get($endpoint, [], ['CURLOPT_TIMEOUT' => 15, 'CURLOPT_CONNECTTIMEOUT' => 5]);
+
+        $data = json_decode((string) $response, true);
+        $httpcode = (int) ($curl->get_info()['http_code'] ?? 0);
+        if ($httpcode !== 200 || !is_array($data) || !isset($data['character_count'], $data['character_limit'])) {
+            return null;
+        }
+        return ['count' => (int) $data['character_count'], 'limit' => (int) $data['character_limit']];
+    }
+
+    /**
      * Select the DeepL endpoint based on the API key type.
      *
      * DeepL API Free keys end in ':fx' and use a separate host.

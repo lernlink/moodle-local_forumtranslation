@@ -134,4 +134,29 @@ final class translators_test extends \advanced_testcase {
         $this->expectExceptionMessage(get_string('errortranslation', 'local_forumtranslation'));
         $this->translate_to_english($this->deepl('key:fx', 200, 'not json', deepl_translator::ENDPOINT_FREE));
     }
+
+    public function test_deepl_usage_is_read_from_the_usage_endpoint(): void {
+        $this->resetAfterTest();
+        set_config('deeplapikey', 'key:fx', 'local_forumtranslation');
+        $curl = $this->createMock(\curl::class);
+        $curl->expects($this->once())
+            ->method('get')
+            ->with('https://api-free.deepl.com/v2/usage')
+            ->willReturn(json_encode(['character_count' => 180118, 'character_limit' => 1250000]));
+        $curl->method('get_info')->willReturn(['http_code' => 200]);
+
+        $this->assertSame(['count' => 180118, 'limit' => 1250000], (new deepl_translator($curl))->get_usage());
+    }
+
+    public function test_deepl_usage_is_null_without_key_or_on_error(): void {
+        $this->resetAfterTest();
+        set_config('deeplapikey', '', 'local_forumtranslation');
+        $this->assertNull((new deepl_translator())->get_usage());
+
+        set_config('deeplapikey', 'prokey', 'local_forumtranslation');
+        $curl = $this->createMock(\curl::class);
+        $curl->method('get')->willReturn('{"message":"Forbidden"}');
+        $curl->method('get_info')->willReturn(['http_code' => 403]);
+        $this->assertNull((new deepl_translator($curl))->get_usage());
+    }
 }

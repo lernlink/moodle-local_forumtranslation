@@ -68,5 +68,16 @@ function xmldb_local_forumtranslation_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026102207, 'local', 'forumtranslation');
     }
 
+    if ($oldversion < 2026102301) {
+        // Characters sent per translation, for the usage statistics in the translation report.
+        $table = new xmldb_table('local_forumtranslation_cache');
+        $field = new xmldb_field('chars', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'sourcehash');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026102301, 'local', 'forumtranslation');
+    }
+
     return true;
 }

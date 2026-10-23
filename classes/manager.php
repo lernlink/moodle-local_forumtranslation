@@ -329,6 +329,8 @@ class manager {
             ? $anonymizer->mask($post->message, (int) $post->course)
             : new masked_content($post->message, []);
 
+        // Characters sent to the service (DeepL bills per character), for the translation report.
+        $chars = \core_text::strlen($masked->text);
         $translator = factory::create();
 
         try {
@@ -346,7 +348,7 @@ class manager {
 
         // Source equals target (ignoring regional variants): nothing to translate (AK-007.4).
         if (languages::base($result->sourcelang) === languages::base($targetlang)) {
-            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED, ['sourcehash' => $sourcehash]);
+            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED, ['sourcehash' => $sourcehash, 'chars' => $chars]);
             return;
         }
 
@@ -369,6 +371,7 @@ class manager {
             'translation' => $text,
             'service' => $translator->get_name(),
             'sourcehash' => $sourcehash,
+            'chars' => $chars,
         ]);
         self::trigger_event(post_translated::class, $post, $context, [
             'sourcelang' => $result->sourcelang,
@@ -415,24 +418,49 @@ class manager {
 
     /**
      * Posts of a forum that have no cache entry for a target language yet
-     * (AK-010.2: existing translations are reused).
+     * (AK-010.2: existing translations are reused), newest first.
      *
-     * Deleted posts are skipped.
+     * Deleted posts are skipped. The backlogmaxposts setting limits the
+     * retroactive translation to the newest N posts of the forum (0 = all);
+     * new posts are always translated when they are written.
      *
      * @param int    $forumid    Forum instance id.
      * @param string $targetlang Target language code.
      * @param int    $limit      Maximum number of post ids to return.
-     * @return int[] Post ids without a translation, oldest first.
+     * @return int[] Post ids without a translation, newest first.
      */
     public static function get_untranslated_posts(int $forumid, string $targetlang, int $limit): array {
         global $DB;
+        $params = ['targetlang' => $targetlang, 'forumid' => $forumid];
+        $scope = '';
+
+        $maxposts = (int) get_config('local_forumtranslation', 'backlogmaxposts');
+        if ($maxposts > 0) {
+            $newest = array_keys($DB->get_records_sql(
+                "SELECT p.id
+                   FROM {forum_posts} p
+                   JOIN {forum_discussions} d ON d.id = p.discussion
+                  WHERE d.forum = :forumid AND p.deleted = 0
+               ORDER BY p.created DESC, p.id DESC",
+                ['forumid' => $forumid],
+                0,
+                $maxposts
+            ));
+            if (empty($newest)) {
+                return [];
+            }
+            [$insql, $inparams] = $DB->get_in_or_equal($newest, SQL_PARAMS_NAMED, 'newest');
+            $scope = " AND p.id {$insql}";
+            $params += $inparams;
+        }
+
         $sql = "SELECT p.id
                   FROM {forum_posts} p
                   JOIN {forum_discussions} d ON d.id = p.discussion
              LEFT JOIN {local_forumtranslation_cache} c ON c.postid = p.id AND c.targetlang = :targetlang
-                 WHERE d.forum = :forumid AND c.id IS NULL AND p.deleted = 0
-              ORDER BY p.id ASC";
-        $records = $DB->get_records_sql($sql, ['targetlang' => $targetlang, 'forumid' => $forumid], 0, $limit);
+                 WHERE d.forum = :forumid AND c.id IS NULL AND p.deleted = 0{$scope}
+              ORDER BY p.created DESC, p.id DESC";
+        $records = $DB->get_records_sql($sql, $params, 0, $limit);
         return array_keys($records);
     }
 
