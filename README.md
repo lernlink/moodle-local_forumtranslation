@@ -6,7 +6,8 @@ individual target language. Posts not written in that language are
 translated in the background by ad-hoc tasks, cached and shown in place
 of the original, with a switch back to the original text.
 
-Developed by lern.link GmbH (Moodle Premium Partner).
+Developed at lern.link GmbH (Moodle Premium Partner) by Vadym Nersesov and
+Lukas "MuLu" Müller (pseudonymisation layer).
 
 ## Features
 

@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 $string['anoncat_email'] = 'E-mail addresses';
 $string['anoncat_exturls'] = 'External URLs';
 $string['anoncat_iban'] = 'IBAN';
-$string['anoncat_ips'] = 'IPS';
+$string['anoncat_ips'] = 'IP addresses';
 $string['anoncat_participantnames'] = 'Course participant names';
 $string['anoncat_phone'] = 'Phone numbers';
 $string['cachedef_activelanguages'] = 'Active target languages per forum';
