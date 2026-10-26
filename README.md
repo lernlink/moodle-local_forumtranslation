@@ -36,7 +36,7 @@ Lukas "MuLu" Müller (pseudonymisation layer).
 
 ## Requirements
 
-- Moodle 4.5 or 5.1 (tested with both; see `version.php`)
+- Moodle 4.5 to 5.3 (CI runs on 4.5, 5.1 and 5.3; see `version.php`)
 - PHP 8.2+ (PHP 8.1 is end-of-life and no longer receives security fixes)
 - **Cron running at least every minute.** Translations are performed by
   ad-hoc tasks. The forum page polls for finished translations for up to
