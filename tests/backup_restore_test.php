@@ -48,7 +48,7 @@ final class backup_restore_test extends \advanced_testcase {
         manager::set_forum_enabled($forum->id, true);
 
         $cm = get_coursemodule_from_instance('forum', $forum->id, 0, false, MUST_EXIST);
-        $newcm = duplicate_module($course, \cm_info::create($cm));
+        $newcm = $this->duplicate_cm($course, $cm);
 
         $this->assertNotEquals($forum->id, (int) $newcm->instance);
         $this->assertTrue($DB->record_exists('local_forumtranslation_forum', ['forumid' => $newcm->instance]));
@@ -74,8 +74,24 @@ final class backup_restore_test extends \advanced_testcase {
         $forum = $this->getDataGenerator()->create_module('forum', ['course' => $course->id]);
 
         $cm = get_coursemodule_from_instance('forum', $forum->id, 0, false, MUST_EXIST);
-        $newcm = duplicate_module($course, \cm_info::create($cm));
+        $newcm = $this->duplicate_cm($course, $cm);
 
         $this->assertFalse($DB->record_exists('local_forumtranslation_forum', ['forumid' => $newcm->instance]));
+    }
+
+    /**
+     * Duplicate a course module with the API of the running Moodle version.
+     *
+     * Moodle 5.2 deprecated duplicate_module() in favour of cmactions::duplicate().
+     *
+     * @param \stdClass $course The course record.
+     * @param \stdClass $cm The course module record.
+     * @return \cm_info The new course module.
+     */
+    private function duplicate_cm(\stdClass $course, \stdClass $cm): \cm_info {
+        if (method_exists(\core_courseformat\local\cmactions::class, 'duplicate')) {
+            return (new \core_courseformat\local\cmactions($course))->duplicate((int) $cm->id);
+        }
+        return duplicate_module($course, \cm_info::create($cm));
     }
 }

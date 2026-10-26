@@ -133,7 +133,12 @@ final class observer_test extends \advanced_testcase {
     }
 
     public function test_course_module_deleted_removes_forum_setting_and_translations(): void {
-        course_delete_module((int) $this->forum->cmid);
+        if (method_exists(\core_courseformat\local\cmactions::class, 'delete')) {
+            // Moodle 5.2 deprecated course_delete_module() in favour of cmactions::delete().
+            (new \core_courseformat\local\cmactions($this->course))->delete((int) $this->forum->cmid);
+        } else {
+            course_delete_module((int) $this->forum->cmid);
+        }
 
         $this->assertFalse($this->forum_setting_exists());
         $this->assertSame(0, $this->count_translations((int) $this->discussion->firstpost));
