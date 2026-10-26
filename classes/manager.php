@@ -538,9 +538,10 @@ class manager {
      * a unique-index conflict must not occur. A duplicate task is harmless:
      * process_translation() skips content that is already translated.
      *
-     * @param int    $postid     Forum post id.
-     * @param int    $forumid    Forum instance id.
-     * @param string $targetlang Target language code.
+     * @param int    $postid           Forum post id.
+     * @param int    $forumid          Forum instance id.
+     * @param string $targetlang       Target language code.
+     * @param bool   $checkforexisting Skip queueing if an identical task is already queued.
      * @return void
      */
     private static function queue_single_translation(
