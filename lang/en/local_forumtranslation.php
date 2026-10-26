@@ -117,7 +117,7 @@ $string['settings_anonymise_desc'] = 'Replaces detected personal data with place
 $string['settings_anonymisecategories'] = 'Data categories to pseudonymise';
 $string['settings_anonymisecategories_desc'] = 'Select which categories of personal data are detected and masked.';
 $string['settings_backlogmaxposts'] = 'Posts translated retroactively per forum';
-$string['settings_backlogmaxposts_desc'] = 'When a participant chooses a target language, the newest posts of the forum are translated into it in the background, up to this number per forum (0 = all posts). New posts are always translated when they are written. The default of 200 covers the recent discussions of a forum and limits the cost of large forums.';
+$string['settings_backlogmaxposts_desc'] = 'When a participant chooses a target language, the newest posts of the forum are translated into it in the background, up to this number per forum (0 = all posts). Older posts are translated as soon as someone with a target language opens them. New posts are always translated when they are written. The default of 200 covers the recent discussions of a forum and limits the cost of large forums.';
 $string['settings_batchsize'] = 'Posts per task iteration';
 $string['settings_batchsize_desc'] = 'Maximum number of posts processed per translation task iteration (default 50).';
 $string['settings_deeplapikey'] = 'DeepL API key';

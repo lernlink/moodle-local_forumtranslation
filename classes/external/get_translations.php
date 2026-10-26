@@ -115,6 +115,19 @@ class get_translations extends external_api {
                 'translation' => $translation === '' ? '' : self::format_translation($translation, $posts[$postid], $context),
             ];
         }
+
+        // Posts without a cache entry, e.g. older than the backlog limit, are
+        // translated on demand: the viewer is reading them right now.
+        $missing = array_diff(array_keys($posts), array_keys($rows));
+        foreach (manager::queue_viewed_posts((int) $cm->instance, $targetlang, $missing) as $postid) {
+            $result[] = [
+                'postid' => $postid,
+                'status' => manager::STATUS_PENDING,
+                'sourcelang' => '',
+                'targetlang' => $targetlang,
+                'translation' => '',
+            ];
+        }
         return $result;
     }
 

@@ -82,7 +82,8 @@ stay active. The order of the chips is the order participants see.
   participant chooses a language, only the newest N posts of the forum
   are translated into it. New posts are always translated for all
   languages chosen by participants of the forum. Set 0 to translate the
-  whole forum.
+  whole forum. Posts outside this window are translated on demand when a
+  participant with a target language opens them.
 - **Translation report** (Site administration → Plugins → Local plugins →
   Translation report): DeepL characters used in the current billing
   period (from the DeepL usage API), translations and characters sent per

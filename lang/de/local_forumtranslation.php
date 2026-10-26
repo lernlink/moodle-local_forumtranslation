@@ -117,7 +117,7 @@ $string['settings_anonymise_desc'] = 'Ersetzt erkannte personenbezogene Daten du
 $string['settings_anonymisecategories'] = 'Zu pseudonymisierende Datenkategorien';
 $string['settings_anonymisecategories_desc'] = 'Wählen Sie, welche Kategorien personenbezogener Daten erkannt und maskiert werden.';
 $string['settings_backlogmaxposts'] = 'Nachträglich übersetzte Beiträge pro Forum';
-$string['settings_backlogmaxposts_desc'] = 'Wählt ein:e Teilnehmer:in eine Zielsprache, werden die neuesten Beiträge des Forums im Hintergrund in diese Sprache übersetzt, höchstens diese Anzahl pro Forum (0 = alle Beiträge). Neue Beiträge werden immer übersetzt. Der Standardwert 200 deckt die aktuellen Diskussionen eines Forums ab und begrenzt die Kosten großer Foren.';
+$string['settings_backlogmaxposts_desc'] = 'Wählt ein:e Teilnehmer:in eine Zielsprache, werden die neuesten Beiträge des Forums im Hintergrund in diese Sprache übersetzt, höchstens diese Anzahl pro Forum (0 = alle Beiträge). Ältere Beiträge werden übersetzt, sobald jemand mit gewählter Zielsprache sie öffnet. Neue Beiträge werden immer übersetzt. Der Standardwert 200 deckt die aktuellen Diskussionen eines Forums ab und begrenzt die Kosten großer Foren.';
 $string['settings_batchsize'] = 'Beiträge pro Task-Durchlauf';
 $string['settings_batchsize_desc'] = 'Maximale Anzahl Beiträge pro Durchlauf des Übersetzungs-Tasks (Standard 50).';
 $string['settings_deeplapikey'] = 'DeepL API-Key';

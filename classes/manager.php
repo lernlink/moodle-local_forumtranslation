@@ -543,14 +543,57 @@ class manager {
      * @param string $targetlang Target language code.
      * @return void
      */
-    private static function queue_single_translation(int $postid, int $forumid, string $targetlang): void {
+    private static function queue_single_translation(
+        int $postid,
+        int $forumid,
+        string $targetlang,
+        bool $checkforexisting = false
+    ): void {
         global $DB;
         if ($DB->record_exists('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang])) {
             return;
         }
         $task = new translate_post();
         $task->set_custom_data(['postid' => $postid, 'forumid' => $forumid, 'targetlang' => $targetlang]);
-        \core\task\manager::queue_adhoc_task($task);
+        \core\task\manager::queue_adhoc_task($task, $checkforexisting);
+    }
+
+    /**
+     * Queue translations for posts a participant is viewing that have no cache
+     * entry for their target language yet.
+     *
+     * Posts outside the backlog limit (settings_backlogmaxposts) are never
+     * translated in advance; they are translated on demand when someone with a
+     * target language opens them. Nothing is queued for forums without
+     * automatic translation or for languages that are not allowed.
+     *
+     * @param int    $forumid    Forum instance id.
+     * @param string $targetlang Target language of the viewer.
+     * @param int[]  $postids    Post ids the viewer may see.
+     * @return int[] Post ids that were queued for translation.
+     */
+    public static function queue_viewed_posts(int $forumid, string $targetlang, array $postids): array {
+        global $DB;
+        $postids = array_values(array_unique(array_map('intval', $postids)));
+        if (empty($postids) || !self::is_forum_enabled($forumid)) {
+            return [];
+        }
+        if (!in_array($targetlang, self::get_allowed_languages(), true)) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($postids, SQL_PARAMS_NAMED);
+        $params['targetlang'] = $targetlang;
+        $existing = $DB->get_fieldset_select(
+            'local_forumtranslation_cache',
+            'postid',
+            "postid {$insql} AND targetlang = :targetlang",
+            $params
+        );
+        $missing = array_values(array_diff($postids, array_map('intval', $existing)));
+        foreach ($missing as $postid) {
+            self::queue_single_translation($postid, $forumid, $targetlang, true);
+        }
+        return $missing;
     }
 
     /**

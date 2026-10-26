@@ -18,6 +18,7 @@ namespace local_forumtranslation\external;
 
 use core_external\external_api;
 use local_forumtranslation\manager;
+use local_forumtranslation\task\translate_post;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\external\get_translations::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\local_forumtranslation\local\post_access::class)]
@@ -256,5 +257,36 @@ final class get_translations_test extends \advanced_testcase {
 
         $this->setUser($reader);
         $this->assertSame([], $this->get_translations($this->forum, [$postid]));
+    }
+
+    public function test_posts_without_cache_entry_are_queued_on_view(): void {
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author);
+        manager::set_forum_enabled($this->forum->id, true);
+        $this->setUser($this->create_reader($this->course));
+
+        $result = $this->get_translations($this->forum, [$postid]);
+
+        $this->assertCount(1, $result);
+        $this->assertSame(manager::STATUS_PENDING, $result[0]['status']);
+        $this->assertSame('en', $result[0]['targetlang']);
+        $tasks = \core\task\manager::get_adhoc_tasks(translate_post::class);
+        $this->assertCount(1, $tasks);
+        $data = reset($tasks)->get_custom_data();
+        $this->assertSame($postid, (int) $data->postid);
+        $this->assertSame('en', $data->targetlang);
+
+        // Viewing the post again must not queue the same translation twice.
+        $this->get_translations($this->forum, [$postid]);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(translate_post::class));
+    }
+
+    public function test_posts_of_a_forum_without_translation_are_not_queued(): void {
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author);
+        $this->setUser($this->create_reader($this->course));
+
+        $this->assertSame([], $this->get_translations($this->forum, [$postid]));
+        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(translate_post::class));
     }
 }
