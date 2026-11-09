@@ -23,7 +23,6 @@
  */
 
 defined('MOODLE_INTERNAL') || die();
-
 $string['anoncat_email'] = 'E-Mail-Adressen';
 $string['anoncat_exturls'] = 'Externe URLs';
 $string['anoncat_iban'] = 'IBAN';
@@ -88,7 +87,7 @@ $string['report_col_notneeded'] = 'Bereits in Zielsprache';
 $string['report_col_post'] = 'Beitrag';
 $string['report_col_time'] = 'Zeitpunkt';
 $string['report_failures_heading'] = 'Zuletzt fehlgeschlagene Übersetzungen';
-$string['report_failures_hint'] = 'Teilnehmer:innen können eine fehlgeschlagene Übersetzung am Beitrag mit „Erneut versuchen“ anstoßen. Fehler durch die Konfiguration (API-Key, Kontingent, Modell) werden nicht automatisch wiederholt; korrigieren Sie zuerst die Konfiguration.';
+$string['report_failures_hint'] = 'Teilnehmer:innen können eine fehlgeschlagene Übersetzung am Beitrag mit „Erneut versuchen“ anstoßen. Fehler durch die Konfiguration (API-Key, Endpunkt, Kontingent, Modell) werden nicht automatisch wiederholt: Korrigieren Sie zuerst die Konfiguration und planen Sie dann alle fehlgeschlagenen Übersetzungen mit der Schaltfläche unten erneut ein.';
 $string['report_failures_none'] = 'Keine fehlgeschlagenen Übersetzungen.';
 $string['report_link_settings'] = 'Plugin-Einstellungen';
 $string['report_period'] = 'Zeitraum';
@@ -97,6 +96,7 @@ $string['report_period_30d'] = 'Letzte 30 Tage';
 $string['report_period_7d'] = 'Letzte 7 Tage';
 $string['report_period_all'] = 'Gesamt';
 $string['report_queued'] = 'Wartende Übersetzungsaufgaben: {$a}';
+$string['report_retryfailed_link'] = 'Alle fehlgeschlagenen Übersetzungen erneut versuchen ({$a})';
 $string['report_service'] = 'Übersetzungsdienst: {$a}';
 $string['report_summary_heading'] = 'Übersetzungen';
 $string['report_usage_coreai'] = 'Die Übersetzungen laufen über das Moodle-KI-Subsystem. Anfragen, Fehler und verwendete Modelle stehen im KI-Nutzungsbericht von Moodle.';
@@ -107,6 +107,9 @@ $string['report_usage_deepl_period'] = '{$a} Zeichen im aktuellen Nutzungszeitra
 $string['report_usage_deepl_perioddates'] = '({$a->start} – {$a->end})';
 $string['report_usage_deepl_unavailable'] = 'Die DeepL-Nutzung konnte nicht abgerufen werden. Prüfen Sie den API-Key in den Plugin-Einstellungen.';
 $string['report_usage_heading'] = 'Nutzung des Dienstes';
+$string['retryfailed'] = 'Fehlgeschlagene Übersetzungen erneut versuchen';
+$string['retryfailedconfirm'] = 'Alle {$a} fehlgeschlagenen Übersetzungen erneut einplanen? Nutzen Sie dies, nachdem Sie die Konfiguration des Dienstes (API-Key, Endpunkt, Modell) korrigiert haben. Jede Übersetzung verursacht eine neue Anfrage an den Dienst.';
+$string['retryfaileddone'] = '{$a} fehlgeschlagene Übersetzungen wurden erneut eingeplant.';
 $string['retrytranslation'] = 'Erneut versuchen';
 $string['service_coreai'] = 'Moodle-KI-Subsystem (konfigurierter KI-Provider)';
 $string['service_deepl'] = 'DeepL (API Pro oder Free)';

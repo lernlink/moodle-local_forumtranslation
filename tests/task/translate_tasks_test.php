@@ -153,6 +153,23 @@ final class translate_tasks_test extends \advanced_testcase {
         $this->assertCount(0, \core\task\manager::get_adhoc_tasks(translate_forum_backlog::class));
     }
 
+    public function test_backlog_continues_after_a_transient_failure_of_one_post(): void {
+        $post1 = $this->create_post();
+        $post2 = $this->create_post();
+        $fake = new fake_translator('de', new \RuntimeException('service unreachable'));
+        factory::phpunit_set_translator($fake);
+
+        $task = new translate_forum_backlog();
+        $task->set_custom_data(['forumid' => $this->forum->id, 'targetlang' => 'fr']);
+        $this->expectOutputRegex('/failed: service unreachable/');
+        $task->execute();
+
+        // Both posts were attempted and both are marked as failed, not only the first one.
+        $this->assertCount(2, $fake->calls);
+        $this->assertSame(manager::STATUS_FAILED, $this->translation_status($post1));
+        $this->assertSame(manager::STATUS_FAILED, $this->translation_status($post2));
+    }
+
     public function test_backlog_requeues_itself_until_all_posts_are_translated(): void {
         $postids = [$this->create_post(), $this->create_post(), $this->create_post()];
         set_config('batchsize', 1, 'local_forumtranslation');

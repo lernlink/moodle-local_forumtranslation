@@ -44,6 +44,14 @@ if ($hassiteconfig) {
         'moodle/site:config',
         true
     ));
+    // Hidden page behind the "retry all failed translations" button of the report.
+    $ADMIN->add('localplugins', new admin_externalpage(
+        'local_forumtranslation_retryfailed',
+        get_string('retryfailed', 'local_forumtranslation'),
+        new moodle_url('/local/forumtranslation/retryfailed.php'),
+        'moodle/site:config',
+        true
+    ));
 
     // US-017 / AK-017.1: privacy notice about external services.
     $settings->add(new admin_setting_heading(

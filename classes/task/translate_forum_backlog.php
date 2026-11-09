@@ -51,13 +51,17 @@ class translate_forum_backlog extends \core\task\adhoc_task {
         }
 
         $postids = \local_forumtranslation\manager::get_untranslated_posts($forumid, $targetlang, $batchsize);
-        try {
-            foreach ($postids as $postid) {
+        foreach ($postids as $postid) {
+            try {
                 \local_forumtranslation\manager::process_translation($postid, $forumid, $targetlang);
+            } catch (\local_forumtranslation\translator\config_exception $e) {
+                \local_forumtranslation\manager::log('backlog stopped, configuration error: ' . $e->getMessage());
+                return;
+            } catch (\Throwable $e) {
+                // The post is marked as failed; carry on with the rest of the batch. Users can
+                // retry the post, administrators all failed translations from the report.
+                \local_forumtranslation\manager::log("post {$postid} ({$targetlang}) failed: " . $e->getMessage());
             }
-        } catch (\local_forumtranslation\translator\config_exception $e) {
-            \local_forumtranslation\manager::log('backlog stopped, configuration error: ' . $e->getMessage());
-            return;
         }
 
         // Re-queue while untranslated posts remain (AK-010.3).

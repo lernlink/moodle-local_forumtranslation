@@ -48,3 +48,13 @@ Feature: Translation report for administrators
     When I navigate to "Plugins > Local plugins > Translation report" in site administration
     Then I should see "Translations run through the Moodle AI subsystem"
     And I should see "Queued translation tasks: 0"
+
+  Scenario: The administrator queues all failed translations again after fixing the configuration
+    Given the following config values are set as admin:
+      | service | deepl | local_forumtranslation |
+    And I log in as "admin"
+    When I navigate to "Plugins > Local plugins > Translation report" in site administration
+    And I follow "Retry all failed translations (1)"
+    And I press "Continue"
+    Then I should see "1 failed translations were queued again."
+    And I should see "No failed translations."

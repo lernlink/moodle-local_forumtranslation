@@ -194,6 +194,32 @@ class manager {
     }
 
     /**
+     * Queue every failed translation again, e.g. after an administrator has
+     * fixed the service configuration (API key, endpoint, model).
+     *
+     * @return int Number of translations queued again.
+     */
+    public static function retry_failed_translations(): int {
+        global $DB;
+        $rs = $DB->get_recordset_sql(
+            "SELECT c.id, c.postid, c.targetlang, d.forum
+               FROM {local_forumtranslation_cache} c
+               JOIN {forum_posts} p ON p.id = c.postid
+               JOIN {forum_discussions} d ON d.id = p.discussion
+              WHERE c.status = :failed",
+            ['failed' => self::STATUS_FAILED]
+        );
+        $count = 0;
+        foreach ($rs as $row) {
+            if (self::retry_translation((int) $row->postid, (int) $row->forum, $row->targetlang)) {
+                $count++;
+            }
+        }
+        $rs->close();
+        return $count;
+    }
+
+    /**
      * Invalidate all cached translations of a post after editing
      * (AK-015.3) and re-queue translations.
      *

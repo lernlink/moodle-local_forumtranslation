@@ -88,7 +88,8 @@ stay active. The order of the chips is the order participants see.
   Translation report): DeepL characters used in the current billing
   period (from the DeepL usage API), translations and characters sent per
   period and per language, queued tasks and the most recent failures with
-  links to the posts. With the AI subsystem backend the report links to
+  links to the posts, plus a button that queues all failed translations
+  again after a configuration fix. With the AI subsystem backend the report links to
   Moodle's own AI usage report.
 - Each translation is one request per post and language. DeepL bills per
   character of the pseudonymised source text, including requests that

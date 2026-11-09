@@ -28,7 +28,8 @@
     * languages, haslanguages - array of {code, name, done, failed, chars}
     * queuedtasks - number of queued translation tasks
     * failures, hasfailures - array of {subject, forumname, url, language, time}
-    * purgeurl, settingsurl - links
+    * purgeurl, settingsurl, retryfailedurl - links
+    * failedcount, hasfailedcount - number of failed translations (all time)
 
     Example context (json):
     {
@@ -155,6 +156,9 @@
         <p class="text-muted">{{#str}} report_failures_none, local_forumtranslation {{/str}}</p>
     {{/hasfailures}}
     <p class="small text-muted">{{#str}} report_failures_hint, local_forumtranslation {{/str}}</p>
+    {{#hasfailedcount}}
+        <p><a class="btn btn-secondary" href="{{retryfailedurl}}">{{#str}} report_retryfailed_link, local_forumtranslation, {{failedcount}} {{/str}}</a></p>
+    {{/hasfailedcount}}
 
     <p class="mt-4">
         <a href="{{settingsurl}}">{{#str}} report_link_settings, local_forumtranslation {{/str}}</a> ·

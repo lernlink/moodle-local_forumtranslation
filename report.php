@@ -54,6 +54,8 @@ foreach (statistics::get_by_language() as $code => $figures) {
     $languages[] = ['code' => $code, 'name' => languages::get_name($code)] + array_map($fmt, $figures);
 }
 
+$failedcount = $DB->count_records('local_forumtranslation_cache', ['status' => \local_forumtranslation\manager::STATUS_FAILED]);
+
 $failures = [];
 foreach (statistics::get_recent_failures() as $failure) {
     $failures[] = [
@@ -76,6 +78,9 @@ $context = [
     'failures' => $failures,
     'hasfailures' => !empty($failures),
     'purgeurl' => (new moodle_url('/local/forumtranslation/purgecache.php'))->out(false),
+    'failedcount' => $failedcount,
+    'hasfailedcount' => $failedcount > 0,
+    'retryfailedurl' => (new moodle_url('/local/forumtranslation/retryfailed.php'))->out(false),
     'settingsurl' => (new moodle_url('/admin/settings.php', ['section' => 'local_forumtranslation']))->out(false),
 ];
 

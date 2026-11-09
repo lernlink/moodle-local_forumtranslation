@@ -423,6 +423,42 @@ final class manager_test extends \advanced_testcase {
         $this->assertStringContainsString('Zweite Fassung', $fake->calls[0]['html']);
     }
 
+    public function test_retry_failed_translations_requeues_every_failed_row(): void {
+        global $DB;
+        $post1 = $this->create_post();
+        $post2 = $this->create_post();
+        $now = time();
+        $rows = [
+            [$post1, 'en', manager::STATUS_FAILED, ''],
+            [$post1, 'fr', manager::STATUS_FAILED, ''],
+            [$post2, 'en', manager::STATUS_DONE, '<p>Hello</p>'],
+        ];
+        foreach ($rows as [$postid, $lang, $status, $translation]) {
+            $DB->insert_record('local_forumtranslation_cache', (object) [
+                'postid' => $postid,
+                'sourcelang' => 'de',
+                'targetlang' => $lang,
+                'translation' => $translation,
+                'service' => 'deepl',
+                'status' => $status,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+        }
+
+        $this->assertSame(2, manager::retry_failed_translations());
+
+        $this->assertSame(0, $DB->count_records('local_forumtranslation_cache', ['status' => manager::STATUS_FAILED]));
+        $this->assertSame(2, $DB->count_records('local_forumtranslation_cache', ['status' => manager::STATUS_PENDING]));
+        $this->assertSame(
+            manager::STATUS_DONE,
+            (int) $DB->get_field('local_forumtranslation_cache', 'status', ['postid' => $post2, 'targetlang' => 'en'])
+        );
+        $this->assertCount(2, \core\task\manager::get_adhoc_tasks(translate_post::class));
+        // Nothing left to retry.
+        $this->assertSame(0, manager::retry_failed_translations());
+    }
+
     public function test_queue_post_translations_inside_a_transaction(): void {
         global $DB;
         $postid = $this->create_post();

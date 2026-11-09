@@ -23,7 +23,6 @@
  */
 
 defined('MOODLE_INTERNAL') || die();
-
 $string['anoncat_email'] = 'E-mail addresses';
 $string['anoncat_exturls'] = 'External URLs';
 $string['anoncat_iban'] = 'IBAN';
@@ -88,7 +87,7 @@ $string['report_col_notneeded'] = 'Already in target language';
 $string['report_col_post'] = 'Post';
 $string['report_col_time'] = 'Time';
 $string['report_failures_heading'] = 'Recent failed translations';
-$string['report_failures_hint'] = 'Participants can retry a failed translation with "Try again" on the post. Failures caused by the configuration (API key, quota, model) are not retried automatically; fix the configuration first.';
+$string['report_failures_hint'] = 'Participants can retry a failed translation with "Try again" on the post. Failures caused by the configuration (API key, endpoint, quota, model) are not retried automatically: fix the configuration first, then queue all failed translations again with the button below.';
 $string['report_failures_none'] = 'No failed translations.';
 $string['report_link_settings'] = 'Plugin settings';
 $string['report_period'] = 'Period';
@@ -97,6 +96,7 @@ $string['report_period_30d'] = 'Last 30 days';
 $string['report_period_7d'] = 'Last 7 days';
 $string['report_period_all'] = 'All time';
 $string['report_queued'] = 'Queued translation tasks: {$a}';
+$string['report_retryfailed_link'] = 'Retry all failed translations ({$a})';
 $string['report_service'] = 'Translation service: {$a}';
 $string['report_summary_heading'] = 'Translations';
 $string['report_usage_coreai'] = 'Translations run through the Moodle AI subsystem. Requests, errors and the models used are listed in Moodle\'s AI usage report.';
@@ -107,6 +107,9 @@ $string['report_usage_deepl_period'] = '{$a} characters used in the current usag
 $string['report_usage_deepl_perioddates'] = '({$a->start} – {$a->end})';
 $string['report_usage_deepl_unavailable'] = 'DeepL usage could not be retrieved. Check the API key in the plugin settings.';
 $string['report_usage_heading'] = 'Service usage';
+$string['retryfailed'] = 'Retry failed translations';
+$string['retryfailedconfirm'] = 'Queue all {$a} failed translations again? Use this after fixing the service configuration (API key, endpoint, model). Each translation causes a new request to the service.';
+$string['retryfaileddone'] = '{$a} failed translations were queued again.';
 $string['retrytranslation'] = 'Try again';
 $string['service_coreai'] = 'Moodle AI subsystem (configured AI provider)';
 $string['service_deepl'] = 'DeepL (API Pro or Free)';
