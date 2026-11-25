@@ -7,3 +7,8 @@ composer.lock
 
 # Local-only Russian translation of the technical specification
 docs/technical-specification.ru.md
+
+# Generated PHPUnit configs and editor workspace files
+/phpunit.xml
+/tests/phpunit.xml
+*.code-workspace
