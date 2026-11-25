@@ -79,5 +79,20 @@ function xmldb_local_forumtranslation_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026102301, 'local', 'forumtranslation');
     }
 
+    if ($oldversion < 2026112500) {
+        // Translated post subjects (discussion titles). Existing translations get theirs when they are viewed next.
+        $table = new xmldb_table('local_forumtranslation_cache');
+        $field = new xmldb_field('subject', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'chars');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('subjecthash', XMLDB_TYPE_CHAR, '40', null, null, null, null, 'subject');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026112500, 'local', 'forumtranslation');
+    }
+
     return true;
 }

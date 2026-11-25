@@ -182,6 +182,16 @@ class languages {
     }
 
     /**
+     * Whether a language is written from right to left.
+     *
+     * @param string $code Internal language code.
+     * @return bool True for Arabic, Hebrew, Persian, Urdu, Pashto and Yiddish.
+     */
+    public static function is_rtl(string $code): bool {
+        return in_array(self::base($code), ['ar', 'fa', 'he', 'ps', 'ur', 'yi'], true);
+    }
+
+    /**
      * DeepL target_lang value for an internal code.
      *
      * @param string $code Internal language code.

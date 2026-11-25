@@ -43,15 +43,25 @@ const CHUNK_SIZE = 100;
  *
  * @param {Number} cmid Course module id.
  * @param {Number[]} postids Post ids.
+ * @param {Number[]} discussionids Discussion ids whose translated title is needed (discussion list).
  * @returns {Promise<Object[]>} Translation states of all chunks.
  */
-export const fetchTranslations = async(cmid, postids) => {
+const fetchTranslations = async(cmid, postids, discussionids = []) => {
     const requests = [];
     for (let i = 0; i < postids.length; i += CHUNK_SIZE) {
         requests.push({
             methodname: 'local_forumtranslation_get_translations',
-            args: {cmid: cmid, postids: postids.slice(i, i + CHUNK_SIZE)},
+            args: {cmid: cmid, postids: postids.slice(i, i + CHUNK_SIZE), discussionids: []},
         });
+    }
+    for (let i = 0; i < discussionids.length; i += CHUNK_SIZE) {
+        requests.push({
+            methodname: 'local_forumtranslation_get_translations',
+            args: {cmid: cmid, postids: [], discussionids: discussionids.slice(i, i + CHUNK_SIZE)},
+        });
+    }
+    if (!requests.length) {
+        return [];
     }
     const results = [];
     for (const response of Ajax.call(requests)) {
@@ -76,6 +86,21 @@ export default class Poller {
         this.attempt = 0;
         this.startedAt = 0;
         this.generation = 0;
+    }
+
+    /**
+     * Fetch translation states for posts and discussion titles.
+     *
+     * A static method instead of a named export: Moodle's AMD build returns
+     * the default export as the module, which hides named exports from importers.
+     *
+     * @param {Number} cmid Course module id.
+     * @param {Number[]} postids Post ids.
+     * @param {Number[]} discussionids Discussion ids whose translated title is needed.
+     * @returns {Promise<Object[]>} Translation states.
+     */
+    static fetchTranslations(cmid, postids, discussionids = []) {
+        return fetchTranslations(cmid, postids, discussionids);
     }
 
     /**
@@ -128,7 +153,7 @@ export default class Poller {
             }
             results.forEach((item) => {
                 this.onUpdate(item);
-                if (item.status !== 0) {
+                if (item.status !== 0 && !item.subjectpending) {
                     this.pending.delete(Number(item.postid));
                 }
             });

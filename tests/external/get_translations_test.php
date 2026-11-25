@@ -69,17 +69,21 @@ final class get_translations_test extends \advanced_testcase {
     /**
      * Store a finished English translation for a post.
      *
-     * @param int    $postid      Forum post id.
-     * @param string $translation Translated HTML.
+     * @param int         $postid      Forum post id.
+     * @param string      $translation Translated HTML.
+     * @param string|null $subject     Translated subject without reply prefix, if any.
      * @return void
      */
-    private function cache_translation(int $postid, string $translation): void {
+    private function cache_translation(int $postid, string $translation, ?string $subject = null): void {
         global $DB;
+        $original = $DB->get_field('forum_posts', 'subject', ['id' => $postid], MUST_EXIST);
         $DB->insert_record('local_forumtranslation_cache', (object) [
             'postid' => $postid,
             'sourcelang' => 'de',
             'targetlang' => 'en',
             'translation' => $translation,
+            'subject' => $subject,
+            'subjecthash' => sha1(manager::split_subject($original)[1]),
             'service' => 'deepl',
             'status' => manager::STATUS_DONE,
             'timecreated' => time(),
@@ -102,12 +106,13 @@ final class get_translations_test extends \advanced_testcase {
     /**
      * Call the web service as the current user and clean the result.
      *
-     * @param \stdClass $forum   Forum instance whose cmid is passed.
-     * @param int[]     $postids Requested post ids.
+     * @param \stdClass $forum         Forum instance whose cmid is passed.
+     * @param int[]     $postids       Requested post ids.
+     * @param int[]     $discussionids Requested discussion ids (titles only).
      * @return array Cleaned web service result.
      */
-    private function get_translations(\stdClass $forum, array $postids): array {
-        $result = get_translations::execute((int) $forum->cmid, $postids);
+    private function get_translations(\stdClass $forum, array $postids, array $discussionids = []): array {
+        $result = get_translations::execute((int) $forum->cmid, $postids, $discussionids);
         return external_api::clean_returnvalue(get_translations::execute_returns(), $result);
     }
 
@@ -288,5 +293,125 @@ final class get_translations_test extends \advanced_testcase {
 
         $this->assertSame([], $this->get_translations($this->forum, [$postid]));
         $this->assertCount(0, \core\task\manager::get_adhoc_tasks(translate_post::class));
+    }
+
+    public function test_translated_subject_and_discussion_title_are_returned(): void {
+        global $DB;
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author, ['name' => 'Wasserstrategie']);
+        $post = $DB->get_record('forum_posts', ['id' => $postid]);
+        $reply = $this->forumgenerator->create_post((object) [
+            'discussion' => $post->discussion,
+            'parent' => $postid,
+            'userid' => $author->id,
+            'subject' => 'Re: Wasserstrategie',
+        ]);
+        $this->cache_translation($postid, '<p>Hello</p>', 'Water strategy');
+        $this->cache_translation((int) $reply->id, '<p>Agreed</p>', 'Water strategy');
+        $this->setUser($this->create_reader($this->course));
+
+        $result = array_column($this->get_translations($this->forum, [$postid, (int) $reply->id]), null, 'postid');
+
+        $this->assertSame('Water strategy', $result[$postid]['subject']);
+        $this->assertSame('Water strategy', $result[$postid]['discussionname']);
+        $this->assertSame((int) $post->discussion, $result[$postid]['discussionid']);
+        $this->assertFalse($result[$postid]['subjectpending']);
+        // The reply keeps its prefix and is no discussion title.
+        $this->assertSame('Re: Water strategy', $result[$reply->id]['subject']);
+        $this->assertArrayNotHasKey('discussionname', $result[$reply->id]);
+        $this->assertArrayNotHasKey('discussionid', $result[$reply->id]);
+    }
+
+    public function test_discussion_ids_return_titles_without_the_message(): void {
+        global $DB;
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author, ['name' => 'Wasserstrategie']);
+        $discussionid = (int) $DB->get_field('forum_posts', 'discussion', ['id' => $postid]);
+        $this->cache_translation($postid, '<p>Hello</p>', 'Water strategy');
+        // A discussion of another forum must not leak through its id.
+        $otherforum = $this->getDataGenerator()->create_module('forum', ['course' => $this->course->id]);
+        $otherpost = $this->create_discussion($otherforum, $author);
+        $otherdiscussion = (int) $DB->get_field('forum_posts', 'discussion', ['id' => $otherpost]);
+        $this->cache_translation($otherpost, '<p>Secret</p>', 'Secret title');
+        $this->setUser($this->create_reader($this->course));
+
+        $result = $this->get_translations($this->forum, [], [$discussionid, $otherdiscussion]);
+
+        $this->assertCount(1, $result);
+        $this->assertSame($postid, $result[0]['postid']);
+        $this->assertSame($discussionid, $result[0]['discussionid']);
+        $this->assertSame('Water strategy', $result[0]['discussionname']);
+        $this->assertSame('', $result[0]['translation']);
+    }
+
+    public function test_split_discussion_keeps_its_own_title(): void {
+        global $DB;
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author, ['name' => 'Wasserstrategie']);
+        // After splitting, the discussion has a new name while its first post keeps the old subject.
+        $DB->set_field('forum_posts', 'subject', 'Re: Altes Thema', ['id' => $postid]);
+        $this->cache_translation($postid, '<p>Hello</p>', 'Old topic');
+        $this->setUser($this->create_reader($this->course));
+
+        $result = $this->get_translations($this->forum, [$postid]);
+
+        $this->assertSame('Re: Old topic', $result[0]['subject']);
+        $this->assertArrayNotHasKey('discussionname', $result[0]);
+    }
+
+    public function test_finished_translation_without_subject_is_queued_for_its_subject(): void {
+        global $DB;
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author);
+        manager::set_forum_enabled($this->forum->id, true);
+        $this->cache_translation($postid, '<p>Hello</p>');
+        $DB->set_field('local_forumtranslation_cache', 'subjecthash', null, ['postid' => $postid]);
+        $this->setUser($this->create_reader($this->course));
+
+        $result = $this->get_translations($this->forum, [$postid]);
+
+        $this->assertSame(manager::STATUS_DONE, $result[0]['status']);
+        $this->assertStringContainsString('Hello', $result[0]['translation']);
+        $this->assertTrue($result[0]['subjectpending']);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(translate_post::class));
+    }
+
+    public function test_subjects_can_be_switched_off(): void {
+        global $DB;
+        set_config('translatesubjects', 0, 'local_forumtranslation');
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author, ['name' => 'Wasserstrategie']);
+        $discussionid = (int) $DB->get_field('forum_posts', 'discussion', ['id' => $postid]);
+        manager::set_forum_enabled($this->forum->id, true);
+        $this->cache_translation($postid, '<p>Hello</p>', 'Water strategy');
+        $DB->set_field('local_forumtranslation_cache', 'subjecthash', null, ['postid' => $postid]);
+        $this->setUser($this->create_reader($this->course));
+
+        $this->assertSame([], $this->get_translations($this->forum, [], [$discussionid]));
+        $result = $this->get_translations($this->forum, [$postid]);
+        $this->assertArrayNotHasKey('subject', $result[0]);
+        $this->assertArrayNotHasKey('subjectpending', $result[0]);
+        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(translate_post::class));
+    }
+
+    public function test_reply_in_the_readers_language_still_gets_the_translated_title(): void {
+        global $DB;
+        $author = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $postid = $this->create_discussion($this->forum, $author, ['name' => 'Wasserstrategie']);
+        $reply = $this->forumgenerator->create_post((object) [
+            'discussion' => $DB->get_field('forum_posts', 'discussion', ['id' => $postid]),
+            'parent' => $postid,
+            'userid' => $author->id,
+            'subject' => 'Re: Wasserstrategie',
+            'message' => 'I agree',
+        ]);
+        $this->cache_translation((int) $reply->id, '', 'Water strategy');
+        $DB->set_field('local_forumtranslation_cache', 'status', manager::STATUS_NOTNEEDED, ['postid' => $reply->id]);
+        $this->setUser($this->create_reader($this->course));
+
+        $result = $this->get_translations($this->forum, [(int) $reply->id]);
+
+        $this->assertSame(manager::STATUS_NOTNEEDED, $result[0]['status']);
+        $this->assertSame('Re: Water strategy', $result[0]['subject']);
     }
 }

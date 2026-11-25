@@ -63,6 +63,8 @@ class provider implements
             'translation' => 'privacy:metadata:cache:translation',
             'service' => 'privacy:metadata:cache:service',
             'sourcehash' => 'privacy:metadata:cache:sourcehash',
+            'subject' => 'privacy:metadata:cache:subject',
+            'subjecthash' => 'privacy:metadata:cache:subjecthash',
             'timecreated' => 'privacy:metadata:cache:timecreated',
             'timemodified' => 'privacy:metadata:cache:timemodified',
         ], 'privacy:metadata:cache');
@@ -141,7 +143,7 @@ class provider implements
                 continue;
             }
             $rows = $DB->get_records_sql(
-                "SELECT c.id, c.postid, c.sourcelang, c.targetlang, c.translation, c.service, c.timemodified
+                "SELECT c.id, c.postid, c.sourcelang, c.targetlang, c.translation, c.subject, c.service, c.timemodified
                    FROM {local_forumtranslation_cache} c
                    JOIN {forum_posts} p ON p.id = c.postid
                    JOIN {forum_discussions} d ON d.id = p.discussion
@@ -162,6 +164,7 @@ class provider implements
                         'sourcelang' => $row->sourcelang,
                         'targetlang' => $row->targetlang,
                         'service' => $row->service,
+                        'subject' => (string) ($row->subject ?? ''),
                         'translation' => writer::with_context($context)->rewrite_pluginfile_urls(
                             $subcontext,
                             'mod_forum',

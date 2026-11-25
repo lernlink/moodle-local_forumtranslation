@@ -15,7 +15,8 @@
 
 /**
  * Forum translation UI: info dialog, target language dropdown,
- * per-post translation blocks with original/translation toggle.
+ * per-post translation blocks with original/translation toggle,
+ * translated post subjects and discussion titles.
  *
  * @module     local_forumtranslation/forum_ui
  * @copyright  2026 lern.link GmbH
@@ -27,7 +28,7 @@ import Ajax from 'core/ajax';
 import {getString, getStrings} from 'core/str';
 import ModalSaveCancel from 'core/modal_save_cancel';
 import ModalEvents from 'core/modal_events';
-import Poller, {fetchTranslations} from 'local_forumtranslation/translation_poller';
+import Poller from 'local_forumtranslation/translation_poller';
 
 /** @var {Number} Cache status: queued and waiting. */
 const STATUS_PENDING = 0;
@@ -75,6 +76,201 @@ const collectPostIds = () =>
     Array.from(document.querySelectorAll('article[data-post-id]'))
         .map((el) => Number(el.dataset.postId))
         .filter((id) => id > 0);
+
+/**
+ * Discussion ids listed on the current page (discussion list).
+ *
+ * @returns {Number[]} Unique discussion ids in document order.
+ */
+const collectDiscussionIds = () => Array.from(new Set(
+    Array.from(document.querySelectorAll('[data-region="discussion-list-item"][data-discussionid]'))
+        .map((el) => Number(el.dataset.discussionid))
+        .filter((id) => id > 0)
+));
+
+/**
+ * Subject element of a post.
+ *
+ * @param {Number} postid Forum post id.
+ * @returns {HTMLElement|null} The subject heading; replies are nested, the first match is the post's own.
+ */
+const postSubject = (postid) => {
+    const article = postArticle(postid);
+    return article ? article.querySelector('[data-region-content="forum-post-core-subject"]') : null;
+};
+
+/**
+ * Heading of the discussion page.
+ *
+ * @returns {HTMLElement|null} The discussion name heading.
+ */
+const discussionHeading = () => document.querySelector('[role="main"] .discussionname');
+
+/**
+ * Title link of a discussion in the discussion list.
+ *
+ * @param {Number} discussionid Forum discussion id.
+ * @returns {HTMLElement|null} The title link.
+ */
+const listTitle = (discussionid) => (discussionid
+    ? document.querySelector(
+        `[data-region="discussion-list-item"][data-discussionid="${discussionid}"] th.topic a[href*="discuss.php"]`
+    )
+    : null);
+
+/** @var {Map<HTMLElement, Object>} Elements showing translated text, with what to restore. */
+const swapped = new Map();
+
+/** @var {Map<Number, Object>} Translated subjects per post id: {subject, discussionid, discussionname, lang}. */
+const subjects = new Map();
+
+/**
+ * Whether a language is written from right to left.
+ *
+ * @param {Object} config Page config.
+ * @param {String} lang Language code.
+ * @returns {Boolean} True for right-to-left languages.
+ */
+const isRtl = (config, lang) => (config.languages || []).some((l) => l.code === lang && l.rtl);
+
+/**
+ * Show translated plain text in an element and remember the original markup.
+ *
+ * @param {HTMLElement|null} el The element.
+ * @param {String} text Translated plain text.
+ * @param {String} lang Language code of the text.
+ * @param {Boolean} rtl Whether the language is written from right to left.
+ */
+const swapText = (el, text, lang, rtl) => {
+    if (!el || !text) {
+        return;
+    }
+    if (!swapped.has(el)) {
+        swapped.set(el, {
+            html: el.innerHTML,
+            lang: el.getAttribute('lang'),
+            dir: el.getAttribute('dir'),
+            label: el.getAttribute('aria-label'),
+        });
+    }
+    const original = swapped.get(el);
+    if (original.title === undefined) {
+        // The original stays available as a tooltip; list links already carry it.
+        original.title = el.getAttribute('title');
+        if (original.title === null) {
+            el.setAttribute('title', el.textContent.trim());
+        }
+    }
+    el.textContent = text;
+    el.setAttribute('lang', lang);
+    el.setAttribute('dir', rtl ? 'rtl' : 'ltr');
+    if (el.hasAttribute('aria-label')) {
+        el.setAttribute('aria-label', text);
+    }
+};
+
+/**
+ * Put the original markup back into an element changed by swapText().
+ *
+ * @param {HTMLElement|null} el The element.
+ */
+const restoreText = (el) => {
+    const original = el ? swapped.get(el) : null;
+    if (!original) {
+        return;
+    }
+    el.innerHTML = original.html;
+    ['lang', 'dir'].forEach((name) => {
+        if (original[name] === null) {
+            el.removeAttribute(name);
+        } else {
+            el.setAttribute(name, original[name]);
+        }
+    });
+    if (original.label !== null) {
+        el.setAttribute('aria-label', original.label);
+    }
+    if (original.title === null) {
+        el.removeAttribute('title');
+    }
+    swapped.delete(el);
+};
+
+/**
+ * Show the translated subject of a post and, for a first post, the translated discussion title.
+ *
+ * @param {Number} postid Forum post id.
+ * @param {Object} config Page config.
+ */
+const showSubjects = (postid, config) => {
+    const data = subjects.get(postid);
+    if (!data) {
+        return;
+    }
+    const rtl = isRtl(config, data.lang);
+    swapText(postSubject(postid), data.subject, data.lang, rtl);
+    if (data.discussionname) {
+        swapText(discussionHeading(), data.discussionname, data.lang, rtl);
+        swapText(listTitle(data.discussionid), data.discussionname, data.lang, rtl);
+    }
+};
+
+/**
+ * Show the original subject of a post and the original discussion title again.
+ *
+ * @param {Number} postid Forum post id.
+ */
+const hideSubjects = (postid) => {
+    restoreText(postSubject(postid));
+    const data = subjects.get(postid);
+    if (data && data.discussionname) {
+        restoreText(discussionHeading());
+        restoreText(listTitle(data.discussionid));
+    }
+};
+
+/**
+ * Take over the subject of a translation item and show it unless the post is switched to its original.
+ *
+ * @param {Object} item Translation item.
+ * @param {Object} config Page config.
+ */
+const updateSubjects = (item, config) => {
+    const postid = Number(item.postid);
+    if (![STATUS_DONE, STATUS_NOTNEEDED].includes(item.status) || !item.subject) {
+        hideSubjects(postid);
+        subjects.delete(postid);
+        return;
+    }
+    subjects.set(postid, {
+        subject: item.subject,
+        discussionid: Number(item.discussionid || 0),
+        discussionname: item.discussionname || '',
+        lang: item.targetlang || config.targetlang,
+    });
+    const block = currentBlock(postid);
+    if (!block || block.dataset.showing !== 'original') {
+        showSubjects(postid, config);
+    }
+};
+
+/**
+ * Translation block of a post, if one is rendered.
+ *
+ * @param {Number} postid Forum post id.
+ * @returns {HTMLElement|null} The block element.
+ */
+const currentBlock = (postid) => document.querySelector(
+    `.local-forumtranslation-wrap[data-postid="${postid}"] [data-region="local-forumtranslation-block"]`
+);
+
+/**
+ * Whether the server is still working on an item (message or subject).
+ *
+ * @param {Object} item Translation item.
+ * @returns {Boolean} True if the item should be polled again.
+ */
+const isUnresolved = (item) => item.status === STATUS_PENDING || item.subjectpending === true;
 
 /**
  * Announce a message to assistive technology via the live status region.
@@ -132,7 +328,8 @@ const setBlockStyle = (block, framed) => {
  * @param {String} config.targetlang Current user target language ('' = none).
  * @param {Boolean} config.dialogseen Whether the info dialog was dismissed.
  * @param {Boolean} config.showhint Whether to render the hint (US-011).
- * @param {Array} config.languages Allowed languages [{code, name}].
+ * @param {Boolean} config.subjects Whether subjects and discussion titles are translated.
+ * @param {Array} config.languages Allowed languages [{code, name, rtl}].
  */
 export const init = async(config) => {
     if (document.querySelector('[data-region="local-forumtranslation-selector"]')) {
@@ -151,8 +348,8 @@ export const init = async(config) => {
     };
 
     const poller = new Poller(config.cmid, async(item) => {
-        await renderBlock(item, config, langName);
-        if (item.status !== STATUS_PENDING) {
+        const rendered = await renderItem(item, config, langName);
+        if (rendered && item.status !== STATUS_PENDING) {
             announceUpdated();
         }
     });
@@ -266,8 +463,8 @@ const updateHint = async(config, langName) => {
 };
 
 /**
- * Fetch cached translations for all visible posts and render the blocks,
- * starting the poller for entries that are not resolved yet.
+ * Fetch cached translations for all visible posts and discussion titles and
+ * render them, starting the poller for entries that are not resolved yet.
  *
  * @param {Object} config Page config.
  * @param {Poller} poller Translation poller.
@@ -276,13 +473,14 @@ const updateHint = async(config, langName) => {
  */
 const loadTranslations = async(config, poller, langName) => {
     const postids = collectPostIds();
-    if (!postids.length) {
+    const discussionids = config.subjects ? collectDiscussionIds() : [];
+    if (!postids.length && !discussionids.length) {
         return;
     }
 
     let results = [];
     try {
-        results = await fetchTranslations(config.cmid, postids);
+        results = await Poller.fetchTranslations(config.cmid, postids, discussionids);
     } catch (e) {
         window.console.debug('local_forumtranslation get_translations error', e);
     }
@@ -295,12 +493,47 @@ const loadTranslations = async(config, poller, langName) => {
     const stillPending = [];
     for (const postid of postids) {
         const item = byId[postid] || {postid, status: STATUS_PENDING, targetlang: config.targetlang};
-        await renderBlock(item, config, langName);
-        if (item.status === STATUS_PENDING) {
+        delete byId[postid];
+        await renderItem(item, config, langName);
+        if (isUnresolved(item)) {
             stillPending.push(postid);
         }
     }
+    // What is left are first posts requested for their discussion title only.
+    for (const item of Object.values(byId)) {
+        await renderItem(item, config, langName);
+        if (isUnresolved(item)) {
+            stillPending.push(Number(item.postid));
+        }
+    }
     poller.start(stillPending);
+};
+
+/**
+ * Show a translation item: the block of its post, if the post is on the page,
+ * and its subject or discussion title.
+ *
+ * A translated block that is already shown is left alone, so polling for a
+ * late subject does not reset the reader's original/translation choice.
+ *
+ * @param {Object} item Translation item.
+ * @param {Object} config Page config.
+ * @param {Function} langName Language code to display name resolver.
+ * @returns {Promise<Boolean>} Whether the post block was rendered.
+ */
+const renderItem = async(item, config, langName) => {
+    const postid = Number(item.postid);
+    let rendered = false;
+    if (postArticle(postid)) {
+        const block = currentBlock(postid);
+        const shown = block && block.dataset.status === 'done' && item.status === STATUS_DONE;
+        if (!shown) {
+            await renderBlock(item, config, langName);
+            rendered = true;
+        }
+    }
+    updateSubjects(item, config);
+    return rendered;
 };
 
 /**
@@ -329,6 +562,7 @@ const renderBlock = async(item, config, langName) => {
         failed: item.status === STATUS_FAILED,
         translation: item.translation || '',
         targetlang: item.targetlang || config.targetlang,
+        dir: isRtl(config, item.targetlang || config.targetlang) ? 'rtl' : 'ltr',
         fromto: item.status === STATUS_DONE
             ? await getString('translatedfromto', COMPONENT, {
                 source: langName(item.sourcelang || ''),
@@ -357,7 +591,8 @@ const renderBlock = async(item, config, langName) => {
 };
 
 /**
- * Ensure a wrapper element exists directly after the post content.
+ * Ensure a wrapper element exists directly above the post content, so the
+ * status line sits in the same place whether the translation or the original is shown.
  *
  * @param {Number} postid Forum post id.
  * @returns {HTMLElement} The wrapper element.
@@ -370,7 +605,7 @@ const ensureWrap = (postid) => {
         wrap.dataset.postid = postid;
         const content = postContent(postid);
         if (content) {
-            content.insertAdjacentElement('afterend', wrap);
+            content.insertAdjacentElement('beforebegin', wrap);
         } else {
             const article = postArticle(postid);
             if (article) {
@@ -406,13 +641,15 @@ const showOriginal = (postid) => {
 };
 
 /**
- * Remove all translation blocks and restore all original contents.
+ * Remove all translation blocks and restore all original contents, subjects and titles.
  */
 const resetBlocks = () => {
     document.querySelectorAll('.local-forumtranslation-wrap').forEach((wrap) => {
         showOriginal(Number(wrap.dataset.postid));
         wrap.remove();
     });
+    Array.from(swapped.keys()).forEach(restoreText);
+    subjects.clear();
 };
 
 /**
@@ -428,7 +665,7 @@ const bindGlobalHandlers = (config, poller, langName, strings) => {
         const toggle = e.target.closest('[data-action="local-forumtranslation-toggle"]');
         if (toggle) {
             e.preventDefault();
-            onToggle(toggle, strings);
+            onToggle(toggle, strings, config);
             return;
         }
         const retry = e.target.closest('[data-action="local-forumtranslation-retry"]');
@@ -444,8 +681,9 @@ const bindGlobalHandlers = (config, poller, langName, strings) => {
  *
  * @param {HTMLElement} link The toggle link that was clicked.
  * @param {Object} strings Preloaded toggle strings.
+ * @param {Object} config Page config.
  */
-const onToggle = (link, strings) => {
+const onToggle = (link, strings, config) => {
     const block = link.closest('[data-region="local-forumtranslation-block"]');
     if (!block) {
         return;
@@ -465,6 +703,11 @@ const onToggle = (link, strings) => {
     link.textContent = showOriginalNow ? strings.showtranslation : strings.showoriginal;
     block.dataset.showing = showOriginalNow ? 'original' : 'translation';
     setBlockStyle(block, !showOriginalNow);
+    if (showOriginalNow) {
+        hideSubjects(postid);
+    } else {
+        showSubjects(postid, config);
+    }
 };
 
 /**

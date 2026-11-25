@@ -47,6 +47,7 @@ final class translate_tasks_test extends \advanced_testcase {
         parent::setUp();
         $this->resetAfterTest();
         set_config('enablelogging', 0, 'local_forumtranslation');
+        set_config('translatesubjects', 0, 'local_forumtranslation');
         $this->course = $this->getDataGenerator()->create_course();
         $this->forum = $this->getDataGenerator()->create_module('forum', ['course' => $this->course->id]);
         manager::set_forum_enabled((int) $this->forum->id, true);

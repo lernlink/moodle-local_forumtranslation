@@ -50,6 +50,8 @@ final class manager_test extends \advanced_testcase {
         $this->forum = $this->getDataGenerator()->create_module('forum', ['course' => $this->course->id]);
         $this->forumgenerator = $this->getDataGenerator()->get_plugin_generator('mod_forum');
         set_config('enablelogging', 0, 'local_forumtranslation');
+        // Subjects have their own tests; the others look at the message pipeline only.
+        set_config('translatesubjects', 0, 'local_forumtranslation');
         factory::phpunit_set_translator(null);
     }
 
@@ -518,5 +520,157 @@ final class manager_test extends \advanced_testcase {
         $events = array_values(array_filter($sink->get_events(), fn($e) => $e instanceof event\translation_failed));
         $this->assertCount(1, $events);
         $this->assertSame('errordeeplhttp', $events[0]->other['errorcode']);
+    }
+
+    public function test_split_subject(): void {
+        $cases = [
+            'Water strategy' => ['', 'Water strategy'],
+            'Re: Water strategy' => ['Re: ', 'Water strategy'],
+            'Re: RE: Water strategy' => ['Re: RE: ', 'Water strategy'],
+            'AW: Wasserstrategie' => ['AW: ', 'Wasserstrategie'],
+            // A prefix without a title and words that merely start with "re" stay whole.
+            'Re:' => ['', 'Re:'],
+            'Recursos útiles' => ['', 'Recursos útiles'],
+        ];
+        foreach ($cases as $subject => $expected) {
+            $this->assertSame($expected, manager::split_subject($subject), $subject);
+        }
+    }
+
+    /**
+     * Cache row of a post in a target language.
+     *
+     * @param int    $postid     Forum post id.
+     * @param string $targetlang Target language code.
+     * @return \stdClass The row.
+     */
+    private function cache_row(int $postid, string $targetlang): \stdClass {
+        global $DB;
+        return $DB->get_record('local_forumtranslation_cache', ['postid' => $postid, 'targetlang' => $targetlang], '*', MUST_EXIST);
+    }
+
+    public function test_process_translation_translates_the_subject_of_a_first_post(): void {
+        global $DB;
+        set_config('translatesubjects', 1, 'local_forumtranslation');
+        $postid = $this->create_post('Guten Morgen');
+        $DB->set_field('forum_posts', 'subject', 'Fragen & Antworten', ['id' => $postid]);
+        $fake = new fake_translator('de');
+        factory::phpunit_set_translator($fake);
+
+        manager::process_translation($postid, $this->forum->id, 'fr');
+
+        $row = $this->cache_row($postid, 'fr');
+        $this->assertSame(manager::STATUS_DONE, (int) $row->status);
+        // The subject goes to the backend as HTML and comes back as plain text.
+        $this->assertCount(2, $fake->calls);
+        $this->assertSame('Fragen &amp; Antworten', $fake->calls[1]['html']);
+        $this->assertSame('[fr] Fragen & Antworten', $row->subject);
+        $this->assertSame(sha1('Fragen & Antworten'), $row->subjecthash);
+        $this->assertSame(
+            \core_text::strlen($fake->calls[0]['html']) + \core_text::strlen($fake->calls[1]['html']),
+            (int) $row->chars
+        );
+
+        // Nothing changed: neither message nor subject is sent again.
+        manager::process_translation($postid, $this->forum->id, 'fr');
+        $this->assertCount(2, $fake->calls);
+    }
+
+    public function test_replies_reuse_the_translated_title_of_their_discussion(): void {
+        global $DB;
+        set_config('translatesubjects', 1, 'local_forumtranslation');
+        $postid = $this->create_post('Guten Morgen');
+        $post = $DB->get_record('forum_posts', ['id' => $postid]);
+        $reply = $this->forumgenerator->create_post((object) [
+            'discussion' => $post->discussion,
+            'parent' => $post->id,
+            'userid' => $post->userid,
+            'subject' => 'Re: ' . $post->subject,
+        ]);
+        $fake = new fake_translator('de');
+        factory::phpunit_set_translator($fake);
+
+        manager::process_translation($postid, $this->forum->id, 'fr');
+        manager::process_translation((int) $reply->id, $this->forum->id, 'fr');
+
+        // Message and subject of the first post, but only the message of the reply.
+        $this->assertCount(3, $fake->calls);
+        $this->assertSame($this->cache_row($postid, 'fr')->subject, $this->cache_row((int) $reply->id, 'fr')->subject);
+        $this->assertSame(sha1($post->subject), $this->cache_row((int) $reply->id, 'fr')->subjecthash);
+    }
+
+    public function test_subject_is_handled_even_if_the_message_needs_no_translation(): void {
+        global $DB;
+        set_config('translatesubjects', 1, 'local_forumtranslation');
+        $postid = $this->create_post('Good morning');
+        $post = $DB->get_record('forum_posts', ['id' => $postid]);
+        $reply = $this->forumgenerator->create_post((object) [
+            'discussion' => $post->discussion,
+            'parent' => $post->id,
+            'userid' => $post->userid,
+            'subject' => 'Re: ' . $post->subject,
+        ]);
+        // The backend reports the target language as source: neither message nor subject changes.
+        $fake = new fake_translator('en');
+        factory::phpunit_set_translator($fake);
+
+        manager::process_translation($postid, $this->forum->id, 'en');
+        manager::process_translation((int) $reply->id, $this->forum->id, 'en');
+
+        $row = $this->cache_row($postid, 'en');
+        $this->assertSame(manager::STATUS_NOTNEEDED, (int) $row->status);
+        $this->assertNull($row->subject);
+        $this->assertSame(sha1($post->subject), $row->subjecthash);
+        // Message and subject of the first post; the reply reuses the subject decision.
+        $this->assertCount(3, $fake->calls);
+        $this->assertSame(sha1($post->subject), $this->cache_row((int) $reply->id, 'en')->subjecthash);
+    }
+
+    public function test_failing_subject_translation_keeps_the_translated_message(): void {
+        set_config('translatesubjects', 1, 'local_forumtranslation');
+        $postid = $this->create_post('Guten Morgen');
+        $fake = new fake_translator('de', new \RuntimeException('service unreachable'), 2);
+        factory::phpunit_set_translator($fake);
+
+        $this->expectOutputRegex('/subject of post \d+ -> fr failed: service unreachable/');
+        manager::process_translation($postid, $this->forum->id, 'fr');
+
+        $row = $this->cache_row($postid, 'fr');
+        $this->assertSame(manager::STATUS_DONE, (int) $row->status);
+        $this->assertStringContainsString('[fr]', $row->translation);
+        $this->assertNull($row->subject);
+        $this->assertSame(manager::SUBJECT_FAILED, $row->subjecthash);
+
+        // A failed subject is not tried again when the post is viewed, only after "retry all failed".
+        $this->assertSame([], manager::queue_viewed_posts((int) $this->forum->id, 'fr', [$postid]));
+        manager::retry_failed_translations();
+        $this->assertNull($this->cache_row($postid, 'fr')->subjecthash);
+    }
+
+    public function test_translations_made_before_subjects_get_their_subject_on_demand(): void {
+        global $DB;
+        $postid = $this->create_post('Guten Morgen');
+        manager::set_forum_enabled((int) $this->forum->id, true);
+        $fake = new fake_translator('de');
+        factory::phpunit_set_translator($fake);
+        // Translated while subjects were switched off, as before the upgrade.
+        manager::process_translation($postid, $this->forum->id, 'fr');
+        $this->assertNull($this->cache_row($postid, 'fr')->subjecthash);
+        $translation = $this->cache_row($postid, 'fr')->translation;
+        $this->assertSame([], manager::queue_viewed_posts((int) $this->forum->id, 'fr', [$postid]));
+
+        set_config('translatesubjects', 1, 'local_forumtranslation');
+        $this->assertSame([$postid], manager::queue_viewed_posts((int) $this->forum->id, 'fr', [$postid]));
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(translate_post::class));
+        manager::process_translation($postid, $this->forum->id, 'fr');
+
+        // Only the subject was sent; the message translation is untouched.
+        $this->assertCount(2, $fake->calls);
+        $subject = $DB->get_field('forum_posts', 'subject', ['id' => $postid]);
+        $this->assertSame(s($subject), $fake->calls[1]['html']);
+        $row = $this->cache_row($postid, 'fr');
+        $this->assertSame('[fr] ' . $subject, $row->subject);
+        $this->assertSame($translation, $row->translation);
+        $this->assertSame([], manager::queue_viewed_posts((int) $this->forum->id, 'fr', [$postid]));
     }
 }

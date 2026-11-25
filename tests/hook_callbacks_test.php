@@ -33,6 +33,16 @@ final class hook_callbacks_test extends \advanced_testcase {
      * @return bool True if the forum_ui AMD module was requested.
      */
     private function ui_injected_on(string $pagetype): bool {
+        return str_contains($this->amd_code_on($pagetype), 'local_forumtranslation/forum_ui');
+    }
+
+    /**
+     * Run the footer hook on a fresh page of an enabled forum and return the requested AMD calls.
+     *
+     * @param string $pagetype Page type to simulate.
+     * @return string The JavaScript the page would run.
+     */
+    private function amd_code_on(string $pagetype): string {
         global $PAGE;
         $course = $this->getDataGenerator()->create_course();
         $forum = $this->getDataGenerator()->create_module('forum', ['course' => $course->id]);
@@ -48,7 +58,23 @@ final class hook_callbacks_test extends \advanced_testcase {
         );
 
         $amdcode = (new \ReflectionProperty($PAGE->requires, 'amdjscode'))->getValue($PAGE->requires);
-        return str_contains(implode("\n", $amdcode), 'local_forumtranslation/forum_ui');
+        return implode("\n", $amdcode);
+    }
+
+    public function test_languages_are_sorted_by_name_and_flag_right_to_left_scripts(): void {
+        $this->resetAfterTest();
+        set_config('languages', 'fr,ar,de,en', 'local_forumtranslation');
+
+        $code = $this->amd_code_on('mod-forum-view');
+
+        $positions = array_map(fn(string $lang): int|false => strpos($code, '"code":"' . $lang . '"'), ['ar', 'en', 'fr', 'de']);
+        $this->assertNotContains(false, $positions);
+        $sorted = $positions;
+        sort($sorted);
+        // English interface: Arabic, English, French, German.
+        $this->assertSame($sorted, $positions);
+        $this->assertStringContainsString('"code":"ar","name":"Arabic","rtl":true', $code);
+        $this->assertStringContainsString('"code":"de","name":"German","rtl":false', $code);
     }
 
     public function test_ui_is_injected_on_discussion_pages(): void {

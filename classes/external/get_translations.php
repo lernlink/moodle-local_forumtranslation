@@ -33,7 +33,7 @@ use mod_forum\local\entities\post as post_entity;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class get_translations extends external_api {
-    /** @var int Maximum number of post ids per call; the JS client sends larger pages in chunks. */
+    /** @var int Maximum number of post and discussion ids per call; the JS client sends larger pages in chunks. */
     const MAX_POSTIDS = 200;
 
     /**
@@ -46,7 +46,13 @@ class get_translations extends external_api {
             'cmid' => new external_value(PARAM_INT, 'Course module id of the forum'),
             'postids' => new external_multiple_structure(
                 new external_value(PARAM_INT, 'Forum post id'),
-                'Post ids, at most ' . self::MAX_POSTIDS
+                'Post ids, at most ' . self::MAX_POSTIDS . ' together with the discussion ids'
+            ),
+            'discussionids' => new external_multiple_structure(
+                new external_value(PARAM_INT, 'Forum discussion id'),
+                'Discussions whose translated title is needed (discussion list); the message is left out for them',
+                VALUE_DEFAULT,
+                []
             ),
         ]);
     }
@@ -58,24 +64,31 @@ class get_translations extends external_api {
      * Only posts of this forum that the user may see are returned, and
      * every translation is cleaned with format_text() before it leaves
      * the server: it is produced by an external service and must never
-     * be trusted as HTML.
+     * be trusted as HTML. Translated subjects are plain text.
      *
-     * @param int   $cmid    Course module id.
-     * @param array $postids Post ids visible on the current page.
+     * A discussion title is the subject of the discussion's first post.
+     * For the discussion list the client sends discussion ids; they are
+     * resolved to first posts and go through the same access checks.
+     *
+     * @param int   $cmid          Course module id.
+     * @param array $postids       Post ids visible on the current page.
+     * @param array $discussionids Discussion ids visible in the discussion list.
      * @return array List of translation states per post.
      */
-    public static function execute(int $cmid, array $postids): array {
+    public static function execute(int $cmid, array $postids, array $discussionids = []): array {
         global $DB, $USER;
 
         [
             'cmid' => $cmid,
             'postids' => $postids,
+            'discussionids' => $discussionids,
         ] = self::validate_parameters(self::execute_parameters(), [
             'cmid' => $cmid,
             'postids' => $postids,
+            'discussionids' => $discussionids,
         ]);
-        if (count($postids) > self::MAX_POSTIDS) {
-            throw new \invalid_parameter_exception('At most ' . self::MAX_POSTIDS . ' post ids per call');
+        if (count($postids) + count($discussionids) > self::MAX_POSTIDS) {
+            throw new \invalid_parameter_exception('At most ' . self::MAX_POSTIDS . ' post and discussion ids per call');
         }
 
         $cm = get_coursemodule_from_id('forum', $cmid, 0, false, MUST_EXIST);
@@ -84,11 +97,27 @@ class get_translations extends external_api {
         require_capability('local/forumtranslation:viewtranslation', $context);
 
         $targetlang = get_user_preferences(manager::PREF_TARGETLANG, '', $USER->id);
-        if ($targetlang === '' || empty($postids)) {
+        if ($targetlang === '' || (empty($postids) && empty($discussionids))) {
             return [];
         }
+        $forumid = (int) $cm->instance;
+        $withsubjects = manager::translates_subjects();
 
-        $posts = post_access::get_visible_posts((int) $cm->instance, $postids, $USER);
+        // Discussion list: only the title is needed, i.e. the subject of the first post.
+        $titleonly = [];
+        if ($withsubjects && !empty($discussionids)) {
+            $requested = $DB->get_records_list('forum_discussions', 'id', $discussionids, '', 'id, forum, firstpost');
+            foreach ($requested as $discussion) {
+                $firstpost = (int) $discussion->firstpost;
+                if ((int) $discussion->forum !== $forumid || in_array($firstpost, $postids)) {
+                    continue;
+                }
+                $titleonly[$firstpost] = true;
+                $postids[] = $firstpost;
+            }
+        }
+
+        $posts = post_access::get_visible_posts($forumid, $postids, $USER);
         if (empty($posts)) {
             return [];
         }
@@ -100,33 +129,49 @@ class get_translations extends external_api {
             "postid {$insql} AND targetlang = :targetlang",
             $params,
             '',
-            'postid, status, sourcelang, targetlang, translation'
+            'postid, status, sourcelang, targetlang, translation, subject'
         );
+        // First posts carry the discussion title.
+        $firstposts = $DB->get_records_list('forum_discussions', 'firstpost', array_keys($posts), '', 'firstpost, id, name');
+
+        // Posts without a cache entry, e.g. older than the backlog limit, and finished
+        // translations that still lack the subject are translated on demand: the viewer
+        // is reading them right now.
+        $queued = array_flip(manager::queue_viewed_posts($forumid, $targetlang, array_keys($posts)));
 
         $result = [];
-        foreach ($rows as $row) {
-            $postid = (int) $row->postid;
+        foreach ($posts as $postid => $post) {
+            $row = $rows[$postid] ?? null;
+            if ($row === null && !isset($queued[$postid])) {
+                continue;
+            }
             $translation = (string) ($row->translation ?? '');
-            $result[] = [
+            $item = [
                 'postid' => $postid,
-                'status' => (int) $row->status,
+                'status' => $row ? (int) $row->status : manager::STATUS_PENDING,
                 'sourcelang' => $row->sourcelang ?? '',
-                'targetlang' => $row->targetlang,
-                'translation' => $translation === '' ? '' : self::format_translation($translation, $posts[$postid], $context),
-            ];
-        }
-
-        // Posts without a cache entry, e.g. older than the backlog limit, are
-        // translated on demand: the viewer is reading them right now.
-        $missing = array_diff(array_keys($posts), array_keys($rows));
-        foreach (manager::queue_viewed_posts((int) $cm->instance, $targetlang, $missing) as $postid) {
-            $result[] = [
-                'postid' => $postid,
-                'status' => manager::STATUS_PENDING,
-                'sourcelang' => '',
                 'targetlang' => $targetlang,
-                'translation' => '',
+                'translation' => $translation === '' || isset($titleonly[$postid])
+                    ? ''
+                    : self::format_translation($translation, $post, $context),
             ];
+            $discussion = $firstposts[$postid] ?? null;
+            if ($discussion) {
+                $item['discussionid'] = (int) $discussion->id;
+            }
+            $finished = $row && in_array((int) $row->status, [manager::STATUS_DONE, manager::STATUS_NOTNEEDED], true);
+            if ($withsubjects && $finished) {
+                $item['subjectpending'] = isset($queued[$postid]);
+                if ((string) $row->subject !== '') {
+                    [$prefix] = manager::split_subject($post->get_subject());
+                    $item['subject'] = $prefix . $row->subject;
+                    // A split discussion has its own name: only translate titles that are the first post's subject.
+                    if ($discussion && trim($discussion->name) === trim($post->get_subject())) {
+                        $item['discussionname'] = $item['subject'];
+                    }
+                }
+            }
+            $result[] = $item;
         }
         return $result;
     }
@@ -168,6 +213,10 @@ class get_translations extends external_api {
                 'sourcelang' => new external_value(PARAM_ALPHANUMEXT, 'Detected source language', VALUE_OPTIONAL),
                 'targetlang' => new external_value(PARAM_ALPHANUMEXT, 'Target language (e.g. de, en-us)'),
                 'translation' => new external_value(PARAM_RAW, 'Translated HTML, cleaned with format_text()', VALUE_OPTIONAL),
+                'subject' => new external_value(PARAM_TEXT, 'Translated post subject (plain text)', VALUE_OPTIONAL),
+                'subjectpending' => new external_value(PARAM_BOOL, 'The subject translation is still queued', VALUE_OPTIONAL),
+                'discussionid' => new external_value(PARAM_INT, 'Discussion id, if this is its first post', VALUE_OPTIONAL),
+                'discussionname' => new external_value(PARAM_TEXT, 'Translated discussion title (plain text)', VALUE_OPTIONAL),
             ])
         );
     }

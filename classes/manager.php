@@ -46,6 +46,9 @@ class manager {
     /** @var int Source language equals target language, nothing to do (AK-007.4). */
     const STATUS_NOTNEEDED = 3;
 
+    /** @var string Marker in the subjecthash column: translating the subject failed, do not try again on every view. */
+    const SUBJECT_FAILED = 'failed';
+
     /** @var string User preference holding the chosen target language (AK-006c.3). */
     const PREF_TARGETLANG = 'local_forumtranslation_targetlang';
 
@@ -216,6 +219,8 @@ class manager {
             }
         }
         $rs->close();
+        // Subjects that could not be translated are tried again when the post is viewed next.
+        $DB->set_field('local_forumtranslation_cache', 'subjecthash', null, ['subjecthash' => self::SUBJECT_FAILED]);
         return $count;
     }
 
@@ -321,7 +326,7 @@ class manager {
         // Forum and course are taken from the post itself, never from the task data,
         // so participant names are masked against the post's real course.
         $post = $DB->get_record_sql(
-            "SELECT p.id, p.discussion, p.userid, p.message, p.deleted, d.forum, d.course
+            "SELECT p.id, p.discussion, p.userid, p.subject, p.message, p.deleted, d.forum, d.course
                FROM {forum_posts} p
                JOIN {forum_discussions} d ON d.id = p.discussion
               WHERE p.id = :postid",
@@ -338,17 +343,28 @@ class manager {
         // Several tasks may cover the same post (post edited, backlog, duplicate events):
         // only call the paid backend if this exact content is not translated yet.
         $sourcehash = sha1($post->message);
+        $withsubject = self::translates_subjects();
+        [, $subjectcore] = self::split_subject((string) $post->subject);
+        $subjecthash = sha1($subjectcore);
         $existing = $DB->get_record(
             'local_forumtranslation_cache',
             ['postid' => $postid, 'targetlang' => $targetlang],
-            'id, status, sourcehash'
+            'id, status, sourcehash, subjecthash'
         );
         $finished = [self::STATUS_DONE, self::STATUS_NOTNEEDED];
-        if ($existing && in_array((int) $existing->status, $finished, true) && $existing->sourcehash === $sourcehash) {
+        $bodydone = $existing && in_array((int) $existing->status, $finished, true) && $existing->sourcehash === $sourcehash;
+        $subjectdone = !$withsubject || ($existing && $existing->subjecthash === $subjecthash);
+        if ($bodydone && $subjectdone) {
             return;
         }
 
         $context = \context_module::instance($cm->id);
+        if ($bodydone) {
+            // The message is handled already (e.g. before subjects were translated): only the subject is missing.
+            self::translate_subject($post, $subjectcore, $subjecthash, $targetlang, $context, true);
+            return;
+        }
+
         $anonymise = anonymizer::is_enabled();
         $anonymizer = new anonymizer();
         $masked = $anonymise
@@ -374,7 +390,16 @@ class manager {
 
         // Source equals target (ignoring regional variants): nothing to translate (AK-007.4).
         if (languages::base($result->sourcelang) === languages::base($targetlang)) {
-            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED, ['sourcehash' => $sourcehash, 'chars' => $chars]);
+            self::set_cache_status($postid, $targetlang, self::STATUS_NOTNEEDED, [
+                'sourcehash' => $sourcehash,
+                'chars' => $chars,
+                'subject' => null,
+                'subjecthash' => null,
+            ]);
+            if ($withsubject) {
+                // A reply in the reader's language may still answer under a foreign title ("Re: ...").
+                self::translate_subject($post, $subjectcore, $subjecthash, $targetlang, $context, false);
+            }
             return;
         }
 
@@ -398,12 +423,138 @@ class manager {
             'service' => $translator->get_name(),
             'sourcehash' => $sourcehash,
             'chars' => $chars,
+            'subject' => null,
+            'subjecthash' => null,
         ]);
         self::trigger_event(post_translated::class, $post, $context, [
             'sourcelang' => $result->sourcelang,
             'targetlang' => $targetlang,
             'service' => $translator->get_name(),
         ]);
+
+        if ($withsubject) {
+            // After the message is stored: a problem with the subject must not cost the translated message.
+            self::translate_subject($post, $subjectcore, $subjecthash, $targetlang, $context, false);
+        }
+    }
+
+    /**
+     * Translate the subject of a post whose message is already handled and store it.
+     *
+     * The subject is translated independently of the message: a reply written in
+     * the reader's language can still carry the foreign title of its discussion.
+     *
+     * Replies usually repeat the discussion title behind "Re:"; their subject is
+     * copied from a post of the same discussion instead of calling the backend again.
+     * A failure never affects the translated message: the subject is marked as
+     * failed and the original subject stays visible.
+     *
+     * @param \stdClass       $post        Post record (id, discussion, userid, course).
+     * @param string          $subjectcore Subject without its reply prefix.
+     * @param string          $subjecthash SHA-1 of $subjectcore.
+     * @param string          $targetlang  Target language code.
+     * @param \context_module $context     Forum module context.
+     * @param bool            $logevent    Trigger the post_translated event for this request.
+     * @return void
+     * @throws \local_forumtranslation\translator\config_exception On configuration errors (the caller must not retry).
+     */
+    private static function translate_subject(
+        \stdClass $post,
+        string $subjectcore,
+        string $subjecthash,
+        string $targetlang,
+        \context_module $context,
+        bool $logevent
+    ): void {
+        global $DB;
+        $postid = (int) $post->id;
+
+        $siblings = $DB->get_records_sql(
+            "SELECT c.id, c.subject
+               FROM {local_forumtranslation_cache} c
+               JOIN {forum_posts} p ON p.id = c.postid
+              WHERE p.discussion = :discussion AND c.targetlang = :targetlang
+                    AND c.subjecthash = :subjecthash AND c.postid <> :postid",
+            [
+                'discussion' => (int) $post->discussion,
+                'targetlang' => $targetlang,
+                'subjecthash' => $subjecthash,
+                'postid' => $postid,
+            ],
+            0,
+            1
+        );
+        if ($siblings) {
+            self::set_subject($postid, $targetlang, reset($siblings)->subject, $subjecthash);
+            return;
+        }
+        if ($subjectcore === '') {
+            self::set_subject($postid, $targetlang, null, $subjecthash);
+            return;
+        }
+
+        // Subjects are plain text; the backends and the anonymiser work on HTML.
+        $html = s($subjectcore);
+        $anonymise = anonymizer::is_enabled();
+        $anonymizer = new anonymizer();
+        $masked = $anonymise ? $anonymizer->mask($html, (int) $post->course) : new masked_content($html, []);
+        $translator = factory::create();
+        try {
+            $result = $translator->translate($masked->text, $targetlang, $context, (int) $post->userid);
+            $text = $anonymise ? $anonymizer->unmask($result->text, $masked) : $result->text;
+        } catch (\Throwable $e) {
+            self::set_subject($postid, $targetlang, null, self::SUBJECT_FAILED);
+            if ($e instanceof \local_forumtranslation\translator\config_exception) {
+                throw $e;
+            }
+            self::log("subject of post {$postid} -> {$targetlang} failed: " . $e->getMessage());
+            return;
+        }
+
+        $plain = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = \core_text::substr(trim(preg_replace('/\s+/u', ' ', $plain)), 0, 255);
+        $unchanged = $plain === '' || $plain === $subjectcore
+            || languages::base($result->sourcelang) === languages::base($targetlang);
+        self::set_subject($postid, $targetlang, $unchanged ? null : $plain, $subjecthash, \core_text::strlen($masked->text));
+        if ($logevent) {
+            self::trigger_event(post_translated::class, $post, $context, [
+                'sourcelang' => $result->sourcelang,
+                'targetlang' => $targetlang,
+                'service' => $translator->get_name(),
+            ]);
+        }
+    }
+
+    /**
+     * Store the translated subject of a post in its cache row.
+     *
+     * @param int         $postid      Forum post id.
+     * @param string      $targetlang  Target language code.
+     * @param string|null $subject     Translated subject without reply prefix; null if the original is shown.
+     * @param string      $subjecthash SHA-1 of the source subject, or SUBJECT_FAILED.
+     * @param int         $chars       Characters sent to the service for the subject.
+     * @return void
+     */
+    private static function set_subject(
+        int $postid,
+        string $targetlang,
+        ?string $subject,
+        string $subjecthash,
+        int $chars = 0
+    ): void {
+        global $DB;
+        $record = $DB->get_record(
+            'local_forumtranslation_cache',
+            ['postid' => $postid, 'targetlang' => $targetlang],
+            'id, chars'
+        );
+        if ($record === false) {
+            return;
+        }
+        $record->subject = $subject;
+        $record->subjecthash = $subjecthash;
+        $record->chars = (int) $record->chars + $chars;
+        $DB->update_record('local_forumtranslation_cache', $record);
     }
 
     /**
@@ -591,7 +742,8 @@ class manager {
      *
      * Posts outside the backlog limit (settings_backlogmaxposts) are never
      * translated in advance; they are translated on demand when someone with a
-     * target language opens them. Nothing is queued for forums without
+     * target language opens them. Finished translations that only lack the
+     * subject are queued as well. Nothing is queued for forums without
      * automatic translation or for languages that are not allowed.
      *
      * @param int    $forumid    Forum instance id.
@@ -610,17 +762,55 @@ class manager {
         }
         [$insql, $params] = $DB->get_in_or_equal($postids, SQL_PARAMS_NAMED);
         $params['targetlang'] = $targetlang;
-        $existing = $DB->get_fieldset_select(
+        $rows = $DB->get_records_select(
             'local_forumtranslation_cache',
-            'postid',
             "postid {$insql} AND targetlang = :targetlang",
-            $params
+            $params,
+            '',
+            'postid, status, subjecthash'
         );
-        $missing = array_values(array_diff($postids, array_map('intval', $existing)));
-        foreach ($missing as $postid) {
-            self::queue_single_translation($postid, $forumid, $targetlang, true);
+        $withsubjects = self::translates_subjects();
+        $queued = [];
+        foreach ($postids as $postid) {
+            $row = $rows[$postid] ?? null;
+            // Translations made before subjects were translated only lack the subject.
+            $finished = $row && in_array((int) $row->status, [self::STATUS_DONE, self::STATUS_NOTNEEDED], true);
+            $subjectmissing = $withsubjects && $finished && $row->subjecthash === null;
+            if ($row && !$subjectmissing) {
+                continue;
+            }
+            $task = new translate_post();
+            $task->set_custom_data(['postid' => $postid, 'forumid' => $forumid, 'targetlang' => $targetlang]);
+            \core\task\manager::queue_adhoc_task($task, true);
+            $queued[] = $postid;
         }
-        return $missing;
+        return $queued;
+    }
+
+    /**
+     * Whether post subjects (and with them the discussion titles) are translated too.
+     *
+     * @return bool True unless an administrator switched it off.
+     */
+    public static function translates_subjects(): bool {
+        $setting = get_config('local_forumtranslation', 'translatesubjects');
+        return $setting === false || (bool) $setting;
+    }
+
+    /**
+     * Split a post subject into its reply prefix ("Re: ", possibly repeated) and the rest.
+     *
+     * Replies repeat the discussion title behind the prefix; only the rest is
+     * translated, so all posts of a discussion share one translated title.
+     *
+     * @param string $subject Post subject.
+     * @return string[] Prefix (may be empty) and the subject without it.
+     */
+    public static function split_subject(string $subject): array {
+        if (preg_match('/^\s*((?:(?:re|aw|antw|sv|vs)\s*:\s*)+)(\S.*)$/isu', $subject, $matches)) {
+            return [$matches[1], trim($matches[2])];
+        }
+        return ['', trim($subject)];
     }
 
     /**

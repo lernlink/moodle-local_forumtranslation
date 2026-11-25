@@ -43,6 +43,9 @@ Feature: Reading forum posts in my target language
     And I click on "Show original" "button"
     And I should see "Hallo zusammen"
     And I should not see "Hello everyone"
+    # The status line stays above the post in both states.
+    And "//div[contains(@class, 'local-forumtranslation-wrap')]/following-sibling::*[starts-with(@id, 'post-content-')]" "xpath_element" should exist
+    And I should see "Translation available"
     And I click on "Show translation" "button"
     And I should see "Hello everyone"
     And I should not see "Hallo zusammen"
@@ -52,6 +55,29 @@ Feature: Reading forum posts in my target language
     Given I am on the "Test forum" "forum activity" page logged in as student2
     And I click on "Got it" "button" in the "Automatic translation" "dialogue"
     And I follow "Begrüßung"
-    When I set the field "My target language" to "English"
+    When I set the field "Translate posts into" to "English"
     Then I should see "Translation in progress"
     And I should see "Hallo zusammen"
+
+  @javascript
+  Scenario: Discussion titles and post subjects are translated and follow the original/translation switch
+    Given the following "local_forumtranslation > translations" exist:
+      | post      | targetlang | sourcelang | translation           | subject  |
+      | Begrüßung | en         | de         | <p>Hello everyone</p> | Greeting |
+    And the following "user preferences" exist:
+      | user     | preference                        | value |
+      | student2 | local_forumtranslation_targetlang | en    |
+    When I am on the "Test forum" "forum activity" page logged in as student2
+    And I click on "Got it" "button" in the "Automatic translation" "dialogue"
+    Then I should see "Greeting" in the "th.topic" "css_element"
+    And I should not see "Begrüßung" in the "th.topic" "css_element"
+    And I follow "Greeting"
+    And I should see "Greeting" in the ".discussionname" "css_element"
+    And I should see "Greeting" in the "[data-region-content='forum-post-core-subject']" "css_element"
+    And I click on "Show original" "button"
+    And I should see "Begrüßung" in the ".discussionname" "css_element"
+    And I should see "Begrüßung" in the "[data-region-content='forum-post-core-subject']" "css_element"
+    And I set the field "Translate posts into" to "No translation"
+    And I should see "Begrüßung" in the ".discussionname" "css_element"
+    And I should see "Hallo zusammen"
+

@@ -92,6 +92,14 @@ if ($hassiteconfig) {
     // US-003 / AK-003.1: active target languages (chips + add dropdown, any DeepL target language).
     $settings->add(new \local_forumtranslation\admin\setting_languages());
 
+    // Translate post subjects, and with them the discussion titles.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_forumtranslation/translatesubjects',
+        get_string('settings_translatesubjects', 'local_forumtranslation'),
+        get_string('settings_translatesubjects_desc', 'local_forumtranslation'),
+        1
+    ));
+
     // US-011 / AK-011.4: show the hint above the discussion list.
     $settings->add(new admin_setting_configcheckbox(
         'local_forumtranslation/showhint',

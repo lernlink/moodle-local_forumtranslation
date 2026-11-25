@@ -54,7 +54,8 @@ class local_forumtranslation_generator extends component_generator_base {
                 throw new coding_exception("{$field} is required");
             }
         }
-        $message = $DB->get_field('forum_posts', 'message', ['id' => $record['postid']], MUST_EXIST);
+        $post = $DB->get_record('forum_posts', ['id' => $record['postid']], 'id, subject, message', MUST_EXIST);
+        $message = $post->message;
         $now = time();
         $row = (object) [
             'postid' => (int) $record['postid'],
@@ -63,6 +64,11 @@ class local_forumtranslation_generator extends component_generator_base {
             'translation' => $record['translation'],
             'service' => $record['service'] ?? 'deepl',
             'sourcehash' => sha1($message),
+            'subject' => $record['subject'] ?? null,
+            // Without a translated subject the row looks like one from before subjects were translated.
+            'subjecthash' => isset($record['subject'])
+                ? sha1(\local_forumtranslation\manager::split_subject($post->subject)[1])
+                : null,
             'status' => (int) ($record['status'] ?? \local_forumtranslation\manager::STATUS_DONE),
             'timecreated' => $now,
             'timemodified' => $now,

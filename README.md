@@ -24,6 +24,11 @@ Lukas "MuLu" Müller (pseudonymisation layer).
 - Pseudonymisation of personal data (e-mail, phone, IBAN, IP addresses,
   external URLs, participant names) before content is sent to the
   external service; restored after translation
+- Post subjects and discussion titles are translated too (discussion
+  list, discussion heading, post headers); replies repeating the title
+  ("Re: ...") reuse its translation. Can be switched off in the settings.
+- Right-to-left target languages (Arabic, Hebrew, Persian, Urdu) are
+  shown with the correct text direction
 - Translation cache per post and language; edited posts are translated
   again, unchanged content never twice
 - Cost control: retroactive translation limited to the newest posts of a
@@ -74,7 +79,8 @@ Lukas "MuLu" Müller (pseudonymisation layer).
 
 Active languages are managed as chips in the settings; add a language
 from the dropdown and remove one with its ×. At least two languages must
-stay active. The order of the chips is the order participants see.
+stay active. Participants see the languages sorted alphabetically in
+their interface language, like Moodle's own language menu.
 
 ### Cost control
 
@@ -120,6 +126,11 @@ courses.
 ## Limitations
 
 - Web interface only; the Moodle mobile app shows the original posts.
+- Forum notification e-mails, the breadcrumb, the links to the previous
+  and next discussion and search results show the original subject and
+  text.
+- A discussion that was split off keeps its own, untranslated title: its
+  name differs from the subject of its first post.
 - Translations are not included in course backups; they are created again
   after a restore.
 - Translations appear on the forum pages (discussion list and

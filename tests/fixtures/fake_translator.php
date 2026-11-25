@@ -36,6 +36,9 @@ class fake_translator implements translator_interface {
     /** @var \Throwable|null Exception to throw instead of translating. */
     private ?\Throwable $exception;
 
+    /** @var int Number of the first call that throws the exception (1 = every call). */
+    private int $failfromcall;
+
     /** @var array<int, array{html: string, targetlang: string, contextid: int, userid: int}> Recorded calls. */
     public array $calls = [];
 
@@ -44,16 +47,18 @@ class fake_translator implements translator_interface {
      *
      * @param string          $sourcelang Source language reported back to the manager.
      * @param \Throwable|null  $exception  Optional error to simulate a backend failure.
+     * @param int             $failfromcall The first call that fails; earlier calls succeed.
      */
-    public function __construct(string $sourcelang = 'de', ?\Throwable $exception = null) {
+    public function __construct(string $sourcelang = 'de', ?\Throwable $exception = null, int $failfromcall = 1) {
         $this->sourcelang = $sourcelang;
         $this->exception = $exception;
+        $this->failfromcall = $failfromcall;
     }
 
     #[\Override]
     public function translate(string $html, string $targetlang, \context $context, int $userid): translation_result {
         $this->calls[] = ['html' => $html, 'targetlang' => $targetlang, 'contextid' => $context->id, 'userid' => $userid];
-        if ($this->exception !== null) {
+        if ($this->exception !== null && count($this->calls) >= $this->failfromcall) {
             throw $this->exception;
         }
         return new translation_result('[' . $targetlang . '] ' . $html, $this->sourcelang);

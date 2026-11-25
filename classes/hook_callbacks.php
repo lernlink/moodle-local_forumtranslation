@@ -16,6 +16,8 @@
 
 namespace local_forumtranslation;
 
+use local_forumtranslation\local\languages;
+
 /**
  * Hook callbacks injecting the translation UI on forum pages.
  *
@@ -57,9 +59,15 @@ class hook_callbacks {
         $targetlang = get_user_preferences(manager::PREF_TARGETLANG, '');
         $dialogseen = (bool) get_user_preferences(manager::PREF_DIALOGSEEN . $forumid, false);
 
-        $languages = [];
+        // Alphabetical in the language of the interface, like Moodle's own language menu.
+        $names = [];
         foreach (manager::get_allowed_languages() as $code) {
-            $languages[] = ['code' => $code, 'name' => \local_forumtranslation\local\languages::get_name($code)];
+            $names[$code] = languages::get_name($code);
+        }
+        \core_collator::asort($names);
+        $languages = [];
+        foreach ($names as $code => $name) {
+            $languages[] = ['code' => (string) $code, 'name' => $name, 'rtl' => languages::is_rtl((string) $code)];
         }
 
         $PAGE->requires->js_call_amd('local_forumtranslation/forum_ui', 'init', [[
@@ -70,6 +78,7 @@ class hook_callbacks {
             'showhint' => (bool) get_config('local_forumtranslation', 'showhint'),
             'canconfigure' => has_capability('local/forumtranslation:configureforum', $PAGE->cm->context),
             'languages' => $languages,
+            'subjects' => manager::translates_subjects(),
         ]]);
     }
 }

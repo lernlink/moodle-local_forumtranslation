@@ -17,7 +17,7 @@
 {{!
     @template local_forumtranslation/translation_block
 
-    Translation block rendered below a forum post (US-008).
+    Translation block rendered above the content of a forum post (US-008).
     States: done (translation shown, original hidden), pending (spinner), failed (retry).
     While the original is shown instead, the JS reduces the block to its caption line
     (no frame) and swaps the caption to "Translation available".
@@ -27,6 +27,7 @@
     * status - done|pending|failed
     * translation - translated HTML (status done), already cleaned server-side with format_text()
     * targetlang - target language code for the lang attribute
+    * dir - text direction of the target language: ltr or rtl
     * fromto - "Automatically translated from X to Y" label
 
     Example context (json):
@@ -35,10 +36,11 @@
         "status": "done",
         "translation": "<p>Hallo zusammen</p>",
         "targetlang": "de",
+        "dir": "ltr",
         "fromto": "Automatisch übersetzt von EN nach DE"
     }
 }}
-<div class="local-forumtranslation-block border rounded p-2 mt-2"
+<div class="local-forumtranslation-block border rounded p-2 mb-2"
      data-region="local-forumtranslation-block" data-postid="{{postid}}" data-status="{{status}}"
      data-showing="translation" aria-live="polite">
     {{#done}}
@@ -50,7 +52,7 @@
                 {{#str}} showoriginal, local_forumtranslation {{/str}}
             </button>
         </div>
-        <div class="local-forumtranslation-text" lang="{{targetlang}}" data-region="translation-text">
+        <div class="local-forumtranslation-text" lang="{{targetlang}}" dir="{{dir}}" data-region="translation-text">
             {{{translation}}}
         </div>
     {{/done}}

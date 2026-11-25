@@ -75,4 +75,11 @@ final class languages_test extends \advanced_testcase {
         \core_collator::asort($sorted);
         $this->assertSame(array_values($sorted), $names);
     }
+
+    public function test_is_rtl(): void {
+        $this->assertTrue(languages::is_rtl('ar'));
+        $this->assertTrue(languages::is_rtl('he'));
+        $this->assertFalse(languages::is_rtl('de'));
+        $this->assertFalse(languages::is_rtl('en-us'));
+    }
 }

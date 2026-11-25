@@ -23,6 +23,5 @@
  */
 
 defined('MOODLE_INTERNAL') || die();
-
-$string['dialogbody'] = 'Dieses Forum wird automatisch mit KI übersetzt. Du kannst deine bevorzugte Zielsprache im Dropdown über dem Forum auswählen.';
-$string['hintnolang'] = 'Automatische Übersetzung aktiv – wähle deine Zielsprache im Dropdown oben.';
+$string['dialogbody'] = 'Dieses Forum wird automatisch mit KI übersetzt. Wähle über dem Forum unter „Beiträge übersetzen in“ deine Sprache aus.';
+$string['hintnolang'] = 'Automatische Übersetzung aktiv – wähle oben unter „Beiträge übersetzen in“ deine Sprache.';
