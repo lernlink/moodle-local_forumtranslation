@@ -5,8 +5,8 @@ composer.lock
 .idea/
 .vscode/
 
-# Local-only Russian translation of the technical specification
-docs/technical-specification.ru.md
+# Local-only project documents (specification, user stories): not shipped with the plugin
+/docs/
 
 # Generated PHPUnit configs and editor workspace files
 /phpunit.xml

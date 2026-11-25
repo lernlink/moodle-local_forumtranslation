@@ -136,10 +136,3 @@ courses.
 - Translations appear on the forum pages (discussion list and
   discussions), not on the course page of the social format or in
   dashboard blocks.
-
-## Documentation
-
-See [docs/user-stories.md](docs/user-stories.md) for the requirements
-specification (German) and
-[docs/technical-specification.md](docs/technical-specification.md) for
-the technical specification (German).
