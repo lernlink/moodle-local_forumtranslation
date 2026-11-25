@@ -80,4 +80,3 @@ Feature: Reading forum posts in my target language
     And I set the field "Translate posts into" to "No translation"
     And I should see "Begrüßung" in the ".discussionname" "css_element"
     And I should see "Hallo zusammen"
-
