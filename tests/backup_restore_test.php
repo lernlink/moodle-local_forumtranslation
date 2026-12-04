@@ -80,18 +80,13 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
-     * Duplicate a course module with the API of the running Moodle version.
-     *
-     * Moodle 5.2 deprecated duplicate_module() in favour of cmactions::duplicate().
+     * Duplicate a course module.
      *
      * @param \stdClass $course The course record.
      * @param \stdClass $cm The course module record.
      * @return \cm_info The new course module.
      */
     private function duplicate_cm(\stdClass $course, \stdClass $cm): \cm_info {
-        if (method_exists(\core_courseformat\local\cmactions::class, 'duplicate')) {
-            return (new \core_courseformat\local\cmactions($course))->duplicate((int) $cm->id);
-        }
-        return duplicate_module($course, \cm_info::create($cm));
+        return (new \core_courseformat\local\cmactions($course))->duplicate((int) $cm->id);
     }
 }

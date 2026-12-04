@@ -76,9 +76,6 @@ class coreai_translator implements translator_interface {
     /**
      * Whether an enabled AI provider supports the generate_text action.
      *
-     * is_action_available() is static in Moodle 4.5 and an instance method
-     * from 5.0 on; calling it on the DI instance works with both.
-     *
      * @return bool True if the backend can serve requests.
      */
     #[\Override]
