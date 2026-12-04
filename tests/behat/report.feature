@@ -47,6 +47,7 @@ Feature: Translation report for administrators
     And I log in as "admin"
     When I navigate to "Plugins > Local plugins > Translation report" in site administration
     Then I should see "Translations run through the Moodle AI subsystem"
+    And "Open the AI usage report" "link" should exist
     And I should see "Queued translation tasks: 0"
 
   Scenario: The administrator queues all failed translations again after fixing the configuration

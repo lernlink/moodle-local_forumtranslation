@@ -95,8 +95,8 @@ if ($service === 'deepl') {
         'periodend' => $usage['periodend'] ? userdate($usage['periodend'], get_string('strftimedate', 'langconfig')) : '',
     ];
 } else {
-    // Moodle 5.1+ has its own AI usage report; link to it when it exists.
-    $aiusage = admin_get_root()->locate('aiusage');
+    // Link to Moodle's own AI usage report (Reports > AI reports > AI usage).
+    $aiusage = admin_get_root()->locate('aiusagereport');
     $context['aiusageurl'] = $aiusage instanceof admin_externalpage ? $aiusage->url->out(false) : null;
 }
 
