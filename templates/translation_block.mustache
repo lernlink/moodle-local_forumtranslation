@@ -44,7 +44,7 @@
      data-region="local-forumtranslation-block" data-postid="{{postid}}" data-status="{{status}}"
      data-showing="translation" aria-live="polite">
     {{#done}}
-        <div class="small text-muted mb-1" data-region="caption">
+        <div class="small text-body-secondary mb-1" data-region="caption">
             <span data-region="caption-translation">{{fromto}}</span>
             <span data-region="caption-original" hidden>{{#str}} translationavailable, local_forumtranslation {{/str}}</span>
             –
@@ -57,13 +57,13 @@
         </div>
     {{/done}}
     {{#pending}}
-        <div class="small text-muted">
+        <div class="small text-body-secondary">
             {{> core/loading }}
             {{#str}} translationpending, local_forumtranslation {{/str}}
         </div>
     {{/pending}}
     {{#failed}}
-        <div class="small text-muted">
+        <div class="small text-body-secondary">
             {{#str}} translationunavailable, local_forumtranslation {{/str}}
             <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-action="local-forumtranslation-retry">
                 {{#str}} retrytranslation, local_forumtranslation {{/str}}

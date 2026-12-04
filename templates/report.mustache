@@ -56,7 +56,7 @@
             <p class="mb-1">
                 <strong>{{#str}} report_usage_deepl_period, local_forumtranslation, {{count}} {{/str}}</strong>
                 {{#hasperiod}}
-                    <span class="text-muted">{{#str}} report_usage_deepl_perioddates, local_forumtranslation, { "start": "{{periodstart}}", "end": "{{periodend}}" } {{/str}}</span>
+                    <span class="text-body-secondary">{{#str}} report_usage_deepl_perioddates, local_forumtranslation, { "start": "{{periodstart}}", "end": "{{periodend}}" } {{/str}}</span>
                 {{/hasperiod}}
             </p>
             <p class="mb-1">{{#str}} report_usage_deepl_limit, local_forumtranslation, { "limit": "{{limit}}", "percent": "{{percent}}" } {{/str}}</p>
@@ -64,14 +64,14 @@
                 <div class="progress-bar" role="progressbar" style="width: {{percent}}%;"
                      aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
-            <p class="small text-muted">{{#str}} report_usage_deepl_note, local_forumtranslation {{/str}}</p>
+            <p class="small text-body-secondary">{{#str}} report_usage_deepl_note, local_forumtranslation {{/str}}</p>
         {{/deeplusage}}
         {{^deeplusage}}
-            <p class="text-muted">{{#str}} report_usage_deepl_unavailable, local_forumtranslation {{/str}}</p>
+            <p class="text-body-secondary">{{#str}} report_usage_deepl_unavailable, local_forumtranslation {{/str}}</p>
         {{/deeplusage}}
     {{/isdeepl}}
     {{#iscoreai}}
-        <p class="text-muted">
+        <p class="text-body-secondary">
             {{#str}} report_usage_coreai, local_forumtranslation {{/str}}
             {{#aiusageurl}}
                 <a href="{{aiusageurl}}">{{#str}} report_usage_coreai_link, local_forumtranslation {{/str}}</a>
@@ -84,25 +84,25 @@
         <thead>
             <tr>
                 <th scope="col">{{#str}} report_period, local_forumtranslation {{/str}}</th>
-                <th scope="col" class="text-right text-end">{{#str}} report_col_done, local_forumtranslation {{/str}}</th>
-                <th scope="col" class="text-right text-end">{{#str}} report_col_notneeded, local_forumtranslation {{/str}}</th>
-                <th scope="col" class="text-right text-end">{{#str}} report_col_failed, local_forumtranslation {{/str}}</th>
-                <th scope="col" class="text-right text-end">{{#str}} report_col_chars, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} report_col_done, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} report_col_notneeded, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} report_col_failed, local_forumtranslation {{/str}}</th>
+                <th scope="col" class="text-end">{{#str}} report_col_chars, local_forumtranslation {{/str}}</th>
             </tr>
         </thead>
         <tbody>
             {{#periods}}
                 <tr>
                     <th scope="row">{{label}}</th>
-                    <td class="text-right text-end">{{done}}</td>
-                    <td class="text-right text-end">{{notneeded}}</td>
-                    <td class="text-right text-end">{{failed}}</td>
-                    <td class="text-right text-end">{{chars}}</td>
+                    <td class="text-end">{{done}}</td>
+                    <td class="text-end">{{notneeded}}</td>
+                    <td class="text-end">{{failed}}</td>
+                    <td class="text-end">{{chars}}</td>
                 </tr>
             {{/periods}}
         </tbody>
     </table>
-    <p class="small text-muted">{{#str}} report_chars_hint, local_forumtranslation {{/str}}</p>
+    <p class="small text-body-secondary">{{#str}} report_chars_hint, local_forumtranslation {{/str}}</p>
     <p>{{#str}} report_queued, local_forumtranslation, {{queuedtasks}} {{/str}}</p>
 
     {{#haslanguages}}
@@ -111,18 +111,18 @@
             <thead>
                 <tr>
                     <th scope="col">{{#str}} report_col_language, local_forumtranslation {{/str}}</th>
-                    <th scope="col" class="text-right text-end">{{#str}} report_col_done, local_forumtranslation {{/str}}</th>
-                    <th scope="col" class="text-right text-end">{{#str}} report_col_failed, local_forumtranslation {{/str}}</th>
-                    <th scope="col" class="text-right text-end">{{#str}} report_col_chars, local_forumtranslation {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} report_col_done, local_forumtranslation {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} report_col_failed, local_forumtranslation {{/str}}</th>
+                    <th scope="col" class="text-end">{{#str}} report_col_chars, local_forumtranslation {{/str}}</th>
                 </tr>
             </thead>
             <tbody>
                 {{#languages}}
                     <tr>
-                        <th scope="row">{{name}} <span class="text-muted small">({{code}})</span></th>
-                        <td class="text-right text-end">{{done}}</td>
-                        <td class="text-right text-end">{{failed}}</td>
-                        <td class="text-right text-end">{{chars}}</td>
+                        <th scope="row">{{name}} <span class="text-body-secondary small">({{code}})</span></th>
+                        <td class="text-end">{{done}}</td>
+                        <td class="text-end">{{failed}}</td>
+                        <td class="text-end">{{chars}}</td>
                     </tr>
                 {{/languages}}
             </tbody>
@@ -153,9 +153,9 @@
         </table>
     {{/hasfailures}}
     {{^hasfailures}}
-        <p class="text-muted">{{#str}} report_failures_none, local_forumtranslation {{/str}}</p>
+        <p class="text-body-secondary">{{#str}} report_failures_none, local_forumtranslation {{/str}}</p>
     {{/hasfailures}}
-    <p class="small text-muted">{{#str}} report_failures_hint, local_forumtranslation {{/str}}</p>
+    <p class="small text-body-secondary">{{#str}} report_failures_hint, local_forumtranslation {{/str}}</p>
     {{#hasfailedcount}}
         <p><a class="btn btn-secondary" href="{{retryfailedurl}}">{{#str}} report_retryfailed_link, local_forumtranslation, {{failedcount}} {{/str}}</a></p>
     {{/hasfailedcount}}
