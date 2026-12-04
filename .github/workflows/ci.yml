@@ -3,7 +3,7 @@ name: Moodle Plugin CI
 on:
   push:
     branches:
-      - main
+      - MOODLE_405_STABLE
   pull_request:
 
 permissions:
