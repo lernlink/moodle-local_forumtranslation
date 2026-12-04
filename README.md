@@ -1,6 +1,6 @@
 # Automatic forum translation (local_forumtranslation)
 
-Automatic, per-forum machine translation of forum posts for Moodle 4.5+.
+Automatic, per-forum machine translation of forum posts for Moodle.
 Trainers enable translation per forum; each participant picks an
 individual target language. Posts not written in that language are
 translated in the background by ad-hoc tasks, cached and shown in place
@@ -41,8 +41,9 @@ Lukas "MuLu" Müller (pseudonymisation layer).
 
 ## Requirements
 
-- Moodle 4.5 to 5.3 (CI runs on 4.5, 5.1 and 5.3; see `version.php`)
-- PHP 8.2+ (PHP 8.1 is end-of-life and no longer receives security fixes)
+- This plugin requires Moodle 5.3+. Sites on Moodle 4.5 to 5.2 use the
+  `MOODLE_405_STABLE` branch (see "Moodle release support" below).
+- PHP 8.3+ (the minimum of Moodle 5.3)
 - **Cron running at least every minute.** Translations are performed by
   ad-hoc tasks. The forum page polls for finished translations for up to
   five minutes after a participant picks a language; with a slower cron
@@ -136,3 +137,16 @@ courses.
 - Translations appear on the forum pages (discussion list and
   discussions), not on the course page of the social format or in
   dashboard blocks.
+
+## Moodle release support
+
+This plugin is maintained for the most recent Moodle LTS release and the
+LTS release before it. Each supported Moodle release has its own branch:
+
+| Moodle      | Branch              | Plugin releases |
+| ----------- | ------------------- | --------------- |
+| 5.3         | `main`              | v5.3-rN         |
+| 4.5 to 5.2  | `MOODLE_405_STABLE` | 1.3.x           |
+
+New features go into `main`. The `MOODLE_405_STABLE` branch receives bug
+fixes only. Changes are listed in [CHANGES.md](CHANGES.md).
