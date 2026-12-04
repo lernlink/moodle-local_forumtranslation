@@ -4,9 +4,9 @@ moodle-local_forumtranslation
 Changes
 -------
 
-### Unreleased
+### v5.3-r1
 
-* 2026-12-04 - Bugfix: Show the link to Moodle's AI usage report in the translation report again.
+* 2026-12-04 - Bugfix: The link to Moodle's AI usage report was missing in the translation report.
 * 2026-12-04 - Cleanup: Drop the compatibility code for Moodle 4.5 to 5.2 from the tests.
 * 2026-12-04 - Improvement: Use Bootstrap 5.3 classes only and theme-aware colours in all templates, for the light and dark colour modes of Moodle 5.3.
 * 2026-12-04 - Prepare compatibility for Moodle 5.3.
