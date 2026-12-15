@@ -4,7 +4,7 @@ moodle-local_forumtranslation
 Changes
 -------
 
-### Unreleased
+### v5.3-r2
 
 * 2026-12-15 - Cleanup: Add the LICENSE file with the GNU GPL v3 to the plugin root.
 
