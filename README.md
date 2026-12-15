@@ -145,11 +145,14 @@ LTS release before it. Each supported Moodle release has its own branch:
 
 | Moodle      | Branch              | Plugin releases |
 | ----------- | ------------------- | --------------- |
-| 5.3         | `main`              | v5.3-rN         |
+| 5.3         | `MOODLE_503_STABLE` | v5.3-rN         |
 | 4.5 to 5.2  | `MOODLE_405_STABLE` | 1.3.x           |
 
-New features go into `main`. The `MOODLE_405_STABLE` branch receives bug
-fixes only. Changes are listed in [CHANGES.md](CHANGES.md).
+New features go into `main`, which currently equals `MOODLE_503_STABLE`
+and will move on to the next Moodle release. Sites that install the
+plugin with git should follow the branch of their Moodle release. The
+`MOODLE_405_STABLE` branch receives bug fixes only. Changes are listed in
+[CHANGES.md](CHANGES.md).
 
 ## License
 
