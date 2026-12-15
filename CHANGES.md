@@ -4,6 +4,10 @@ moodle-local_forumtranslation
 Changes
 -------
 
+### Unreleased
+
+* 2026-12-15 - Cleanup: Add the LICENSE file with the GNU GPL v3 to the plugin root.
+
 ### v5.3-r1
 
 * 2026-12-04 - Bugfix: The link to Moodle's AI usage report was missing in the translation report.
